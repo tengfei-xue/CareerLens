@@ -15,6 +15,8 @@ from cr_core.research.model_planning import (
 from cr_core.research.model_preparation import ModelPreparationReport
 from cr_core.research.preparation_batch_adapter import (
     ADAPTER_VERSION,
+    FOLLOWUP_ARTIFACTS,
+    FOLLOWUP_SYSTEM_PROMPT,
     LEGACY_ARTIFACT_HASHES,
     PAYLOAD_VERSION,
     answer_batch_artifact_hashes,
@@ -294,3 +296,24 @@ def test_v5_supplement_leads_only_the_self_check_section():
             else:
                 assert item["actions"][-1] == supplement
                 assert not item["actions"][0].startswith(EXPERIENCE_ACTION)
+
+
+def test_section_ids_are_the_single_source_of_claims_for_new_v5_plans():
+    import hashlib
+
+    snapshot, context, refs, _, config = answered()
+    current = prepare(snapshot, context, refs, config)
+    content = json.loads(current.payload)["messages"][0]["content"]
+    assert '"claims": []' in content and "evidence_ids" in content
+    assert current.followups_enabled
+    config.update(FOLLOWUP_ARTIFACTS)
+    consent = assemble_consent(
+        synthetic_account(), ConsentConfig.model_validate(config), snapshot.plan.model_consent.quota
+    )
+    document = snapshot.model_dump(mode="json")
+    document["plan"]["model_consent"] = consent.model_dump(mode="json")
+    previous = prepare(ModelPlanSnapshot.model_validate(document), context, refs, config)
+    old_prompt = json.loads(previous.payload)["messages"][0]["content"]
+    assert old_prompt == FOLLOWUP_SYSTEM_PROMPT
+    assert hashlib.sha256(old_prompt.encode()).hexdigest() == FOLLOWUP_ARTIFACTS["prompt_version"]
+    assert previous.followups_enabled

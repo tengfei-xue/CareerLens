@@ -1,5 +1,12 @@
 import { ApiError } from "./research-api.ts";
 
+export function confirmationRejected(error: unknown): boolean {
+  // The API checks the policy before writing the decision. A gateway error or
+  // lost response, in contrast, needs an authoritative state read.
+  return error instanceof ApiError && ((error.status >= 400 && error.status < 500) ||
+    (error.status === 503 && error.code === "PREPARATION_MODEL_UNAVAILABLE"));
+}
+
 export function preparationPlanErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.code === "PREPARATION_MODEL_UNAVAILABLE") {

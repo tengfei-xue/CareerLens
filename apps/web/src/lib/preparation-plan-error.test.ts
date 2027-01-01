@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ApiError } from "./research-api.ts";
-import { preparationPlanErrorMessage } from "./preparation-plan-error.ts";
+import { confirmationRejected, preparationPlanErrorMessage } from "./preparation-plan-error.ts";
 
 test("authorization denial is not reported as a connection failure", () => {
   const message = preparationPlanErrorMessage(new ApiError(403, "PLAN_AUTHORIZATION_DENIED"));
@@ -29,4 +29,12 @@ test("stale model consent explains that the plan must be rebuilt", () => {
   assert.match(message, /模型授权已经更新/);
   assert.match(message, /重建方案/);
   assert.doesNotMatch(message, /版本或状态已变化/);
+});
+
+
+test("a pre-decision policy refusal permits abandonment but a lost response stays uncertain", () => {
+  assert.equal(confirmationRejected(new ApiError(503, "PREPARATION_MODEL_UNAVAILABLE")), true);
+  assert.equal(confirmationRejected(new ApiError(409, "MODEL_CONSENT_INVALID")), true);
+  assert.equal(confirmationRejected(new ApiError(503, "SERVICE_UNAVAILABLE")), false);
+  assert.equal(confirmationRejected(new Error("network")), false);
 });

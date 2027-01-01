@@ -129,7 +129,7 @@ python scripts/dev.py down
 
 配置模板位于 [.env.example](.env.example)，本地实际配置写入被 Git 忽略的根目录 `.env`。启动前至少需要配置 Compose 使用的数据库、Redis 和对象存储变量。认证模式、模型服务和向量化服务按需配置。生产环境必须使用安全的认证和传输配置，不要启用仅供本机回环调试的例外选项。
 
-在“设置 → 模型配置 → 平台默认”查看对话模型、检索模型及面试模型策略。普通来源研究使用检索配置，模型版面试方案还需要匹配的预算策略和用户确认。配置项见[模型与检索配置](docs/DEPLOYMENT.md#普通研究的检索模型)。
+在“设置 → 模型配置 → 平台默认”查看对话模型、检索模型及面试模型策略。普通来源研究使用检索配置，模型版面试方案还需要匹配的预算策略和用户确认。配置项见[模型与检索配置](docs/DEPLOYMENT.md#普通研究的检索模型)。使用七牛 1214 时可运行 `uv run python scripts/preparation_budget.py preview` 预览[面试预算](docs/preparation-model-configuration.md)。
 
 ## 数据库
 

@@ -31,10 +31,25 @@ export type ModelProvider = {
   updated_at: string | null;
 };
 
+export type SavedProvider = ModelProvider & {
+  deactivated?: Pick<ModelProvider, "provider" | "revision" | "updated_at">;
+};
+
+export type PreparationBudget = {
+  status: "available" | "expired" | "blocked" | "pending" | "exhausted";
+  request_limit: number;
+  remaining: number;
+  cost_limit_micro: number;
+  held_cost_micro: number;
+  per_request_micro: number;
+  expires_at: string;
+};
+
 type ConfigurationStatus = "configured" | "missing" | "invalid";
 
 export type ModelProvidersView = {
   embedding?: { status: ConfigurationStatus; model: string | null };
+  preparation_budget?: PreparationBudget;
   preparation_policy?: ConfigurationStatus | "offline";
   providers: ModelProvider[];
   active_provider: ProviderId;
@@ -130,6 +145,18 @@ function isConfigurationStatus(value: unknown): value is ConfigurationStatus {
   return value === "configured" || value === "missing" || value === "invalid";
 }
 
+function parseBudget(value: unknown): PreparationBudget | undefined {
+  if (value === undefined) return;
+  if (!object(value) || typeof value.status !== "string" ||
+      !["available", "expired", "blocked", "pending", "exhausted"].includes(value.status) ||
+      typeof value.expires_at !== "string" || !Number.isFinite(Date.parse(value.expires_at)) ||
+      ![value.request_limit, value.remaining, value.cost_limit_micro, value.held_cost_micro, value.per_request_micro]
+        .every((n) => typeof n === "number" && Number.isSafeInteger(n) && n >= 0)) {
+    throw new ModelProviderApiError(0, "INVALID_BUDGET", "面试预算数据格式无法识别");
+  }
+  return value as PreparationBudget;
+}
+
 export async function fetchModelProviders(): Promise<ModelProvidersView> {
   const response = await readFetch(ORIGIN + "/v1/settings/model-providers", {
     cache: "no-store", credentials: API_CREDENTIALS,
@@ -157,6 +184,7 @@ export async function fetchModelProviders(): Promise<ModelProvidersView> {
   return {
     providers,
     embedding: retrieval,
+    preparation_budget: parseBudget(data.preparation_budget),
     preparation_policy,
     active_provider: isProviderId(data.active_provider) ? data.active_provider : "platform",
     fallback_provider: isProviderId(data.fallback_provider) ? data.fallback_provider : "platform",
@@ -164,14 +192,16 @@ export async function fetchModelProviders(): Promise<ModelProvidersView> {
 }
 
 // A completed save is authoritative even if the following list refresh fails.
-export function applyProviderSave(view: ModelProvidersView, saved: ModelProvider): ModelProvidersView {
+export function applyProviderSave(view: ModelProvidersView, saved: SavedProvider): ModelProvidersView {
+  const { deactivated, ...provider } = saved;
   const active = saved.enabled ? saved.provider
     : view.active_provider === saved.provider ? view.fallback_provider : view.active_provider;
   return {
     ...view,
     active_provider: active,
     providers: view.providers.map((item) => ({
-      ...(item.provider === saved.provider ? saved : item),
+      ...(item.provider === saved.provider ? provider : item),
+      ...(item.provider === deactivated?.provider ? deactivated : {}),
       enabled: item.provider === active,
     })),
   };
@@ -180,13 +210,23 @@ export function applyProviderSave(view: ModelProvidersView, saved: ModelProvider
 export async function saveModelProvider(
   provider: ProviderId,
   input: SaveModelProviderInput,
-): Promise<ModelProvider> {
+): Promise<SavedProvider> {
   const response = await send(`/v1/settings/model-providers/${provider}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   });
-  return parseProvider(await response.json());
+  const data: unknown = await response.json();
+  const saved = parseProvider(data);
+  const previous = object(data) ? data.deactivated : undefined;
+  if (object(previous) && isProviderId(previous.provider) && previous.provider !== saved.provider &&
+      typeof previous.revision === "number" && Number.isSafeInteger(previous.revision) && previous.revision > 0 &&
+      typeof previous.updated_at === "string") {
+    return { ...saved, deactivated: {
+      provider: previous.provider, revision: previous.revision, updated_at: previous.updated_at,
+    } };
+  }
+  return saved;
 }
 
 export async function testModelProvider(provider: ProviderId, input: ProbeInput = {}): Promise<ProbeOutcome> {

@@ -116,3 +116,11 @@ def active_route(provider: str | None) -> ChatModelRoute:
     if route is None:
         raise ValueError("chat_model_provider_invalid")
     return route
+
+
+def configured_route(provider: str, model: str | None) -> ChatModelRoute:
+    """Resolve an omitted revision the same way at consent and dispatch."""
+    route = active_route(provider) if model is None else route_for(provider, model)
+    if route is None:
+        raise ValueError("chat_model_revision_invalid")
+    return route

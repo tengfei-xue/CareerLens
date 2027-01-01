@@ -93,7 +93,7 @@ API 与 Worker 从启动目录的 `.env` 读取小写配置，进程环境同名
 
 API 从服务端配置 `preparation_model_policy_file` 读取已审核的策略，默认路径为
 `/run/secrets/cr-preparation-model-policy.json`。模型名称和提供商须与授权一致，
-预算账户须存在于目标数据库，适配器摘要须匹配当前代码。使用注册表时首项也是新账号的授权模板。
+预算账户须存在于目标数据库，适配器摘要须匹配当前代码。按账号授权工具生成的注册表仅覆盖列出的账号。历史注册表省略 provision_unlisted 时首项依然作为新账号的授权模板。参见[预算配置](preparation-model-configuration.md)。
 策略不可用时，用户可选择仅用已有资料生成基础方案。此流程要求有可用的已发布资料，
 生成后仍需确认，不调用模型或下载新资料。
 

@@ -24,5 +24,11 @@ export function modelRoute(provider: unknown, model: unknown, endpointId: unknow
 }
 
 export function providerLabel(provider: string): string {
+  if (provider === "openai") return "OpenAI";
+  if (provider === "qwen") return "通义千问";
   return MODEL_ROUTES.find((route) => route.provider === provider)?.label ?? provider;
+}
+
+export function formatMicroCny(value: number): string {
+  return `¥${(value / 1_000_000).toFixed(6).replace(/0+$/, "").replace(/\.$/, "")}`;
 }

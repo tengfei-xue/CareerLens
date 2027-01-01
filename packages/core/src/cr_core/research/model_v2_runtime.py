@@ -31,7 +31,7 @@ from cr_core.research.ledger_coordinator import (
 from cr_core.research.ledger_json import canonical_sha256
 from cr_core.research.model_inspection import existing_unknown_operation
 from cr_core.research.model_planning import ConsentConfig, ModelPlanSnapshot, model_plan_digest
-from cr_core.research.model_providers import route_for
+from cr_core.research.model_providers import configured_route, route_for
 from cr_core.research.model_v2 import (
     ADAPTER_VERSION as PROFILE_ADAPTER,
 )
@@ -172,7 +172,11 @@ def _generation_config(
         if allow_network:
             settings = get_settings()
             if settings.chat_provider == route.provider:
-                if settings.chat_model and settings.chat_model != model:
+                try:
+                    current = configured_route(settings.chat_provider, settings.chat_model)
+                except ValueError:
+                    raise GenerationError("model_provider_changed", outcome="not_sent") from None
+                if current.model != model:
                     raise GenerationError("model_provider_changed", outcome="not_sent")
                 base_url = settings.chat_base_url
                 api_key = api_key or settings.chat_api_key

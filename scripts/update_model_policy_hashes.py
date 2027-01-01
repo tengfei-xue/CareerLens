@@ -17,7 +17,12 @@ import json
 import sys
 from pathlib import Path
 
-from cr_core.preparation_model_policy import PREPARATION_ADAPTER_ARTIFACTS
+from cr_core.preparation_model_policy import (
+    PREPARATION_ADAPTER_ARTIFACTS,
+    PreparationModelPolicy,
+    PreparationModelRegistry,
+    write_policy_document,
+)
 
 
 def main() -> int:
@@ -42,7 +47,8 @@ def main() -> int:
         if before != current:
             changed += 1
             print(f"updated {adapter_version}: {before} -> {current}")
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    policy_type = PreparationModelRegistry if "entries" in data else PreparationModelPolicy
+    write_policy_document(path, policy_type.model_validate(data))
     print(f"entries updated: {changed}")
     return 0
 

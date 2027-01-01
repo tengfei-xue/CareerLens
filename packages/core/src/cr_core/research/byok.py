@@ -1,10 +1,12 @@
 """Bind a reviewed plan to its provider without recording the credential."""
 
+from urllib.parse import urlsplit
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from cr_core.model_provider_store import active_provider_route
 from cr_core.research.ledger_json import canonical_sha256
 from cr_core.tenancy import WorkspaceContext
 
@@ -31,3 +33,14 @@ def byok_route_matches(
         {"workspace": identity.workspace_id, "task": task_id, "digest": digest},
     )
     return expected == route_digest(route)
+
+
+def reviewed_destination(
+    session: Session, identity: WorkspaceContext, task_id: UUID, digest: str
+) -> dict | None:
+    """Show only the destination bound to the reviewed version, never a replacement."""
+    route = active_provider_route(session, identity)
+    if not byok_route_matches(session, identity, task_id, digest, route):
+        return None
+    endpoint = urlsplit(route["base_url"])
+    return {"provider": route["provider"], "model": route["model"], "host": endpoint.hostname}

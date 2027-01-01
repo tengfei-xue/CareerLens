@@ -514,7 +514,7 @@ def test_byok_destination_bound_to_each_plan_revision(db, tmp_path, monkeypatch,
     from cr_core.preparation_execution import convert_preparation_plan
     from cr_core.research import model_v2_runtime
     from cr_core.research.generation import GenerationError
-    from cr_core.research.model_plans import decide_model_plan, revise_model_plan
+    from cr_core.research.model_plans import decide_model_plan, get_model_plan, revise_model_plan
     from cr_core.research.planning import PlanContent
     from test_preparation_execution import preparation, source
 
@@ -543,12 +543,19 @@ def test_byok_destination_bound_to_each_plan_revision(db, tmp_path, monkeypatch,
         model_quota=quota(),
     )
     task = UUID(plan["task_id"])
+    assert plan["byok_target"] == {
+        "provider": "custom",
+        "host": "api.example.com",
+        "model": "gpt-test",
+    }
     content = PlanContent.model_validate(plan["snapshot"]["plan"]["content"])
     _enable_custom_provider(db, settings, identity)
+    assert get_model_plan(db.app, identity, task)["byok_target"] is None
     with pytest.raises(ModelPlanError, match="model_consent_invalid"):
         decide_model_plan(db.app, identity, task, 1, plan["digest"], "confirmed", custom)
     revised = revise_model_plan(db.app, identity, task, 1, content, account, custom, quota())
     assert revised["revision"] == 2
+    assert revised["byok_target"] == plan["byok_target"]
     confirmed = decide_model_plan(db.app, identity, task, 2, revised["digest"], "confirmed", custom)
     assert confirmed["task_status"] == "queued"
 
@@ -591,6 +598,21 @@ def test_confirmed_qiniu_model_revision_cannot_change_at_dispatch(monkeypatch):
     assert generated.model == generated.route_model == model
     with pytest.raises(GenerationError, match="model_provider_changed") as error:
         _generation_config(config | {"model": ACTIVE.model})
+    assert error.value.outcome == "not_sent"
+
+
+@pytest.mark.parametrize("selected", [None, ACTIVE.model])
+def test_confirmed_newer_revision_rejects_switch_to_default(monkeypatch, selected):
+    from cr_core.research.generation import GenerationError
+
+    settings = research_settings(chat_model=selected)
+    monkeypatch.setattr("cr_core.research.model_v2_runtime.get_settings", lambda: settings)
+    config = active_config(batch_config).model_dump() | {
+        "allow_network": True,
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+    }
+    with pytest.raises(GenerationError, match="model_provider_changed") as error:
+        _generation_config(config)
     assert error.value.outcome == "not_sent"
 
 

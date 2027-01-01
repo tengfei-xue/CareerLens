@@ -1,3 +1,4 @@
+import { formatMicroCny } from "./model-providers.ts";
 import { createElement } from "react";
 import type { ModelPlan } from "./research-api.ts";
 
@@ -52,10 +53,12 @@ export default function ModelPlanView({ plan }: { plan: ModelPlan }) {
       consent.data_categories.map((category) => createElement("li", { key: category }, categoryLabel(category)))),
     createElement("h3", null, "模型与费用"),
     createElement("dl", null,
-      meta("提供方", consent.processing.provider),
-      meta("模型", consent.processing.model),
+      meta("提供方", plan.byok_target?.provider ?? consent.processing.provider),
+      meta("模型", plan.byok_target?.model ?? (consent.processing.provider === "custom" ? "需重新核对" : consent.processing.model)),
+      plan.byok_target ? meta("接收域名", plan.byok_target.host) : null,
+      meta("Token 上限", "输入 " + consent.limits.input_ceiling + " · 输出 " + consent.limits.output_ceiling),
       meta("最多调用", String(consent.quota.request_limit)),
-      meta("费用上限", formatMicroCny(consent.quota.cost_limit_micro)),
+      meta(consent.processing.provider === "custom" ? "平台折算额度（实际费用以服务商为准）" : "费用上限", formatMicroCny(consent.quota.cost_limit_micro)),
       meta("有效期", `${new Date(consent.valid_from).toLocaleString("zh-CN")} 至 ${new Date(consent.expires_at).toLocaleString("zh-CN")}`)));
   return createElement("section", { "aria-labelledby": "model-plan-heading" },
     header, summary, requestBlock, questions, consentBlock,
@@ -85,7 +88,4 @@ function categoryLabel(value: string): string {
     sealed_source_evidence: "封存来源证据",
   };
   return labels[value] ?? "未识别类别";
-}
-function formatMicroCny(value: number): string {
-  return `¥${(value / 1_000_000).toFixed(6).replace(/0+$/, "").replace(/\.$/, "")}`;
 }

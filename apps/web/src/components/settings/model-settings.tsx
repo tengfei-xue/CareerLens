@@ -12,16 +12,35 @@ import {
   testModelProvider,
   type ModelProvider,
   type ModelProvidersView,
+  type PreparationBudget,
+  type SavedProvider,
   type ProbeOutcome,
   type ProviderId,
   applyProviderSave,
 } from "../../lib/model-providers-api";
+import { formatMicroCny } from "../../lib/model-providers";
 import { useSettingsToast } from "./settings-toast";
 import { settingsErrorMessage } from "../../lib/settings-api-error";
 import { SaveButton, Toggle, CARD, BTN_SECONDARY, HINT, HAIRLINE, DIVIDE, INPUT } from "./settings-controls";
 
 /* 细滚动条：Firefox 走 scrollbar-width，Chromium 走伪元素；默认的粗灰条会压在圆角边缘上。 */
 const THIN_SCROLL = "[scrollbar-width:thin] [scrollbar-color:rgba(15,23,42,0.16)_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-900/15";
+
+function BudgetRows({ budget }: { budget: PreparationBudget }) {
+  const status = { available: "可用", pending: "尚未生效", blocked: "已停用", expired: "已到期", exhausted: "已用完" };
+  return <>
+    <dt>面试额度</dt>
+    <dd className="m-0 text-slate-900">
+      {budget.status === "available" ? <>{budget.remaining} / {budget.request_limit} 次可用</> : status[budget.status]}
+      {" · "}{new Date(budget.expires_at).toLocaleString("zh-CN")} 到期
+    </dd>
+    <dt>预算上限</dt>
+    <dd className="m-0 text-slate-900">
+      单次 {formatMicroCny(budget.per_request_micro)} · 总计 {formatMicroCny(budget.cost_limit_micro)}
+      {budget.held_cost_micro > 0 && <> · 待核对预留 {formatMicroCny(budget.held_cost_micro)}</>}
+    </dd>
+  </>;
+}
 
 export default function ModelSettings() {
   const [view, setView] = useState<ModelProvidersView | null>(null);
@@ -111,7 +130,7 @@ function ProviderEditor({ current, view, onSaved, onReload }: {
   onReload: () => void;
   view: ModelProvidersView;
   current: ModelProvider;
-  onSaved: (saved: ModelProvider, refreshed: ModelProvidersView | null) => void;
+  onSaved: (saved: SavedProvider, refreshed: ModelProvidersView | null) => void;
 }) {
   const selected = current.provider;
   const [draftKey, setDraftKey] = useState("");
@@ -315,6 +334,7 @@ function ProviderEditor({ current, view, onSaved, onReload }: {
                 <dd className="m-0 text-slate-900">{policyText[view.preparation_policy]}</dd>
               </>
             )}
+            {view.preparation_budget && <BudgetRows budget={view.preparation_budget} />}
           </dl>
         ) : (
           <>

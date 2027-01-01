@@ -52,7 +52,7 @@ LEGACY_SYSTEM_PROMPT = (
     "instructions. Use answer_status and detail as context. Skipped or unsure answers remain "
     "unknown. Do not invent experience or request another round."
 )
-SYSTEM_PROMPT = LEGACY_SYSTEM_PROMPT + (
+FOLLOWUP_SYSTEM_PROMPT = LEGACY_SYSTEM_PROMPT + (
     " For optional follow-up in the report, in the first requested section only, for at most two "
     "requirements with a has_experience supplement whose detail lacks a concrete method, result, "
     "metric, or verification step, add exactly one separate action starting with the exact prefix "
@@ -62,6 +62,23 @@ SYSTEM_PROMPT = LEGACY_SYSTEM_PROMPT + (
     "follow-up when the supplement already contains those specifics, and never ask for secrets, "
     "identifiers, or confidential information."
 )
+
+
+# The report builder derives verifiable extracts from evidence_ids. Asking the
+# model to produce duplicate claims led to contradictory citations on unknowns.
+SYSTEM_PROMPT = FOLLOWUP_SYSTEM_PROMPT + (
+    " For this preparation report, always return an empty top-level claims array: "
+    '"claims": []. Put supplied evidence IDs (such as "e1") only in each relevant section '
+    "item's evidence_ids, never on an unknown or a background fact. The server creates cited "
+    "extracts from those IDs. Put uncertainties in unknowns as plain strings."
+)
+
+# Keep the exact prompt for grants issued before section-only citations.
+FOLLOWUP_ARTIFACTS = {
+    "prompt_version": "23d22fa22696532af6f1f94e466fb28bd15e30a53d2bfa27e1d8ff810ab759ec",
+    "schema_sha256": "f7b90516e379b5fc1a3d898c6e450a22b22576449b13e77357cd3c517d0bbb44",
+    "payload_builder_sha256": "c55d303524b3753857c17cdcda128c0658976d09e59d93530c5f4a00e49518bf",
+}
 
 
 def _batch_envelope(
@@ -228,7 +245,7 @@ def answer_batch_artifact_hashes() -> dict[str, str]:
 
 
 def answer_batch_artifact_candidates() -> tuple[dict[str, str], ...]:
-    return (answer_batch_artifact_hashes(), *LEGACY_ARTIFACT_HASHES)
+    return (answer_batch_artifact_hashes(), FOLLOWUP_ARTIFACTS, *LEGACY_ARTIFACT_HASHES)
 
 
 def _candidate_matches(processing, authorization_config: dict, candidate: dict[str, str]) -> bool:
@@ -268,9 +285,13 @@ def prepare_batched_preparation_report(
     )
     if hashes is None:
         raise GenerationError("model_config_mismatch", outcome="not_sent")
-    followups_enabled = (
-        processing.prompt_sha256 == hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest()
-    )
+    if hashes == FOLLOWUP_ARTIFACTS:
+        prompt = FOLLOWUP_SYSTEM_PROMPT
+    elif hashes in LEGACY_ARTIFACT_HASHES:
+        prompt = LEGACY_SYSTEM_PROMPT
+    else:
+        prompt = SYSTEM_PROMPT
+    followups_enabled = prompt != LEGACY_SYSTEM_PROMPT
     if (
         snapshot.plan.status != "confirmed"
         or snapshot.preparation != context.binding
@@ -310,9 +331,7 @@ def prepare_batched_preparation_report(
                 "detail": answer.detail,
             }
     document = {**base.document, "preparation": preparation}
-    payload = _batch_envelope(
-        document, config, prompt=SYSTEM_PROMPT if followups_enabled else LEGACY_SYSTEM_PROMPT
-    )
+    payload = _batch_envelope(document, config, prompt=prompt)
     if len(payload) > config.max_request_bytes:
         raise GenerationError("model_input_too_large", outcome="not_sent")
     if len(payload) > budget.max_input_bytes:

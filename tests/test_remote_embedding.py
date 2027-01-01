@@ -403,6 +403,7 @@ def test_retrieval_status_uses_worker_validation_and_omits_credentials(provider,
 
 @pytest.mark.parametrize("proxy", ["", "system", "http://127.0.0.1:9001"])
 def test_embedding_proxy_only_changes_transport(monkeypatch, proxy):
+    monkeypatch.setattr("cr_core.sources.embedding._windows_proxy_fallback", lambda _: None)
     monkeypatch.setenv("embedding_provider", "openai")
     monkeypatch.setenv("embedding_api_key", KEY)
     monkeypatch.setenv("embedding_proxy", proxy)
@@ -421,3 +422,35 @@ def test_invalid_embedding_proxy_fails_before_sending(monkeypatch, proxy):
     monkeypatch.setenv("embedding_proxy", proxy)
     with pytest.raises(SourceError, match="^embedding_proxy_invalid$"):
         create_embedding_backend()
+
+
+@pytest.mark.parametrize(
+    "environment, bypass, expected",
+    [
+        ({"embedding": "system"}, False, "http://proxy.example.org:8080"),
+        ({"live_embedding": "system"}, False, "http://proxy.example.org:8080"),
+        ({"embedding": "system", "https": "http://env.example.org"}, False, None),
+        ({"embedding": "system", "no": "api.jina.ai"}, False, None),
+        ({"embedding": "system"}, True, None),
+        ({}, False, None),
+    ],
+)
+def test_windows_system_proxy_is_not_hidden_by_embedding_environment(
+    monkeypatch, environment, bypass, expected
+):
+    from urllib import request
+
+    monkeypatch.setattr(request, "getproxies_environment", lambda: environment)
+    monkeypatch.setattr(
+        request,
+        "getproxies_registry",
+        lambda: {"https": "http://proxy.example.org:8080"},
+        raising=False,
+    )
+    monkeypatch.setattr(request, "proxy_bypass_registry", lambda host: bypass, raising=False)
+    calls = capture(monkeypatch, 256)
+    backend = RemoteEmbedding(
+        "openai", KEY, endpoint="https://api.jina.ai/v1/embeddings", proxy="system"
+    )
+    backend.embed("fixture")
+    assert calls[0][1]["proxy"] == expected

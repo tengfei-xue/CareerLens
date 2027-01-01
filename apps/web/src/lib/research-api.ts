@@ -469,6 +469,7 @@ export type PreparationAnswerBatch = {
   answers: TaskAnswer[];
 };
 export type ModelPlan = {
+  byok_target?: { provider: string; model: string; host: string } | null;
   task_id: string;
   run_id: string;
   generation: number;
@@ -698,6 +699,15 @@ function modelPlan(value: unknown): ModelPlan {
       created_at: event.created_at,
     };
   });
+  let destination: ModelPlan["byok_target"] = null;
+  if (route.provider === "custom" && d.byok_target != null) {
+    const target = record(d.byok_target);
+    if (!string(target.host) || !/^[a-zA-Z0-9.:-]+$/.test(target.host) ||
+        !string(target.model) || !target.model.trim() || !string(target.provider) || !target.provider.trim()) {
+      throw new Error("Invalid model destination");
+    }
+    destination = { provider: target.provider, host: target.host, model: target.model };
+  }
   let sourceCoverage: ModelPlan["source_coverage"];
   if (d.source_coverage !== undefined && d.source_coverage !== null) {
     const coverage = record(d.source_coverage);
@@ -721,6 +731,7 @@ function modelPlan(value: unknown): ModelPlan {
     snapshot: { schema_version: "profile-plan-v2", request, plan: parsedPlan, ...(preparation ? { preparation } : {}),
       ...(answer_round ? { answer_round } : {}), ...(answer_batches ? { answer_batches } : {}) },
     source_coverage: sourceCoverage ?? null,
+    ...(route.provider === "custom" ? { byok_target: destination } : {}),
     digest: sha256(d.digest),
     history,
   };

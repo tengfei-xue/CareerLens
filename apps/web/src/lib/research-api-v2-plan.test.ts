@@ -516,3 +516,23 @@ test("the plan deadline limit follows the backend 600 second contract", async ()
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("BYOK review uses only the bound provider, host and model and identifies an obsolete binding", async () => {
+  const plan = v5BatchesPlan();
+  Object.assign(plan.snapshot.plan.model_consent.processing, {
+    provider: "custom", model: "byok-openai-compatible", endpoint_id: "byok-openai-compatible-chat-completions",
+  });
+  plan.byok_target = { provider: "openai", model: "user-model", host: "api.example.com", ignored: "never-render" };
+  await withRoutes({ [PLAN_URL]: { body: plan } }, async () => {
+    const parsed = await fetchModelPlan(TASK_ID);
+    assert.deepEqual(parsed.byok_target, { provider: "openai", model: "user-model", host: "api.example.com" });
+    const markup = renderToStaticMarkup(createElement(ModelPlanView, { plan: parsed }));
+    for (const value of ["openai", "user-model", "api.example.com", "Token 上限", "平台折算额度"]) assert.ok(markup.includes(value));
+    assert.doesNotMatch(markup, /never-render|byok-openai-compatible/);
+    plan.byok_target = null;
+    const changed = await fetchModelPlan(TASK_ID);
+    assert.equal(changed.byok_target, null);
+    assert.match(renderToStaticMarkup(createElement(ModelPlanView, { plan: changed })), /需重新核对/);
+  });
+});

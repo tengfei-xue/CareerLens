@@ -15,7 +15,7 @@ from sqlalchemy import Engine, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from cr_core.model_provider_store import active_provider_route
-from cr_core.research.byok import byok_route_matches, route_digest
+from cr_core.research.byok import byok_route_matches, reviewed_destination, route_digest
 from cr_core.research.errors import ResearchTaskError
 from cr_core.research.events import append_task_event
 from cr_core.research.model_planning import (
@@ -251,6 +251,10 @@ def _source_coverage(session, identity, snapshot: ModelPlanSnapshot) -> dict | N
 
 def _view_with_coverage(session, identity, row, snapshot: ModelPlanSnapshot) -> dict:
     view = _view(row, snapshot)
+    if snapshot.plan.model_consent.processing.provider == "custom":
+        view["byok_target"] = reviewed_destination(
+            session, identity, row["task_id"], view["digest"]
+        )
     view["source_coverage"] = _source_coverage(session, identity, snapshot)
     return view
 

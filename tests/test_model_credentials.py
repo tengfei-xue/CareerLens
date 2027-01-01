@@ -289,7 +289,7 @@ def test_stale_provider_switch_cannot_override_a_new_default(db):
     assert not next(item for item in view["providers"] if item["provider"] == "openai")[
         "has_api_key"
     ]
-    save_model_provider(
+    switched = save_model_provider(
         db.app,
         owner,
         settings,
@@ -300,6 +300,9 @@ def test_stale_provider_switch_cannot_override_a_new_default(db):
     assert view["active_provider"] == "openai"
     custom = next(item for item in view["providers"] if item["provider"] == "custom")
     assert not custom["enabled"] and custom["revision"] == 2
+    assert switched["deactivated"] == {
+        key: custom[key] for key in ("provider", "revision", "updated_at")
+    }
     with pytest.raises(ModelProviderError, match="model_provider_revision_conflict"):
         save_model_provider(
             db.app, owner, settings, "custom", SaveModelProvider(enabled=False, expected_revision=1)

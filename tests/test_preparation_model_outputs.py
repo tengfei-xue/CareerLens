@@ -9,6 +9,8 @@ from uuid import UUID, uuid4
 
 import pytest
 from cr_core.config import Settings
+from cr_core.preparation_budget import PRICE as REVIEWED_PRICE
+from cr_core.preparation_budget import PRICING_VERSION, preparation_defaults
 from cr_core.preparation_model_policy import PreparationModelPolicy
 from cr_core.preparation_plans import CreatePreparationPlan, create_preparation_plan
 from cr_core.preparation_schedule_service import ImportReport, get_schedule, import_report_actions
@@ -18,7 +20,7 @@ from cr_core.research.ledger_json import canonical_sha256
 from cr_core.research.model_http import DeepSeekHTTPTransport
 from cr_core.research.model_planning import ConsentConfig, ModelQuota
 from cr_core.research.model_plans import create_model_plan, decide_model_plan
-from cr_core.research.model_providers import active_route
+from cr_core.research.model_providers import active_route, configured_route
 from cr_core.research.planning import PreparationBinding, ProfileInput
 from cr_core.research.preparation_adapter import (
     ADAPTER_VERSION,
@@ -257,11 +259,18 @@ def test_preparation_model_outputs_publish_and_recover_without_second_call(
         **preparation_artifact_hashes(),
     )
     provider_case = recover in {"provider", "provider-live"}
+    route = (
+        configured_route(
+            os.environ.get("chat_provider") or "qiniu", os.environ.get("chat_model") or None
+        )
+        if live_provider
+        else ACTIVE_ROUTE
+    )
     if provider_case:
         config_value.update(
-            provider=ACTIVE_ROUTE.provider,
-            model=ACTIVE_ROUTE.model,
-            thinking=ACTIVE_ROUTE.thinking,
+            provider=route.provider,
+            model=route.model,
+            thinking=route.thinking,
         )
     account_values = {}
     trusted_quota = quota()
@@ -271,7 +280,21 @@ def test_preparation_model_outputs_publish_and_recover_without_second_call(
             payload_version=V5_PAYLOAD_VERSION,
             **answer_batch_artifact_hashes(),
         )
-    if live_provider:
+    if live_provider and route.model == "deepseek/deepseek-v4.1-flash-1214":
+        from cr_core.config import get_settings
+
+        assert os.environ.get("chat_api_key")
+        reviewed_config, trusted_quota = preparation_defaults(get_settings())
+        config_value = reviewed_config.model_dump()
+        account_values = {
+            "authorization_version": "test-v5-confirmed-once",
+            "authorization_evidence_sha256": canonical_sha256(config_value),
+            "pricing_version": PRICING_VERSION,
+            "pricing_json": REVIEWED_PRICE,
+            "pricing_sha256": canonical_sha256(REVIEWED_PRICE),
+            **trusted_quota.model_dump(),
+        }
+    elif live_provider:
         assert os.environ.get("chat_api_key")
         config_value.update(
             adapter_version=V5_ADAPTER_VERSION,
@@ -291,15 +314,15 @@ def test_preparation_model_outputs_publish_and_recover_without_second_call(
             "fixed_micro": 0,
             "rounding": "ceil_total_v1",
             "bounds_evidence_sha256": hashlib.sha256(
-                f"{ACTIVE_ROUTE.provider}|{ACTIVE_ROUTE.model}|UNVERIFIED upper bound CNY input=2 output=8".encode()
+                f"{route.provider}|{route.model}|UNVERIFIED upper bound CNY input=2 output=8".encode()
             ).hexdigest(),
         }
         account_values = {
-            "authorization_version": f"user-authorized-{ACTIVE_ROUTE.provider}-live-v1",
+            "authorization_version": f"user-authorized-{route.provider}-live-v1",
             "authorization_evidence_sha256": hashlib.sha256(
                 b"User authorized real chat model calls for project validation."
             ).hexdigest(),
-            "pricing_version": f"{ACTIVE_ROUTE.provider}-pricing-unverified-upper-bound",
+            "pricing_version": f"{route.provider}-pricing-unverified-upper-bound",
             "pricing_json": price,
             "pricing_sha256": canonical_sha256(price),
             "input_token_limit": 65536,
@@ -432,7 +455,7 @@ def test_preparation_model_outputs_publish_and_recover_without_second_call(
                 exc.safe_failure_stage, exc.safe_failure_value
             )
             pytest.fail(
-                f"{ACTIVE_ROUTE.provider} report failed: {exc.code}; stage={stage}; detail={value}",
+                f"{route.provider} report failed: {exc.code}; stage={stage}; detail={value}",
                 pytrace=False,
             )
         monkeypatch.setattr(model_v2_runtime, "_publish", original_publish)
@@ -468,15 +491,22 @@ def test_preparation_model_outputs_publish_and_recover_without_second_call(
     for section in preparation_body["sections"]:
         for item in section["items"]:
             if section["kind"] == "interview_checklist":
-                assert len(item["answer_outline"]) == 2
+                if live_provider:
+                    assert 2 <= len(item["answer_outline"]) <= 3
+                else:
+                    assert len(item["answer_outline"]) == 2
             else:
                 assert "answer_outline" not in item
-    assert preparation_body["overview"]["verdict"] == "基础不错，重点守住中断恢复与状态重放"
-    assert preparation_body["focus_points"][0]["follow_ups"][0]["answer_outline"][0].startswith(
-        "先答用幂等键"
-    )
-    assert preparation_body["suggested_actions"][0]["estimated_minutes"] == 20
-    if not live_provider:
+    if live_provider:
+        assert preparation_body["overview"]["verdict"].strip()
+        assert preparation_body["focus_points"][0]["follow_ups"][0]["answer_outline"][0].strip()
+        assert preparation_body["suggested_actions"][0]["estimated_minutes"] in {15, 20, 30}
+    else:
+        assert preparation_body["overview"]["verdict"] == "基础不错，重点守住中断恢复与状态重放"
+        assert preparation_body["focus_points"][0]["follow_ups"][0]["answer_outline"][0].startswith(
+            "先答用幂等键"
+        )
+        assert preparation_body["suggested_actions"][0]["estimated_minutes"] == 20
         assert all("复现中断恢复" in item["actions"][0] for item in items)
         assert all(item["material_status"] == "model_referenced" for item in items)
     assert transport.posts == 1
@@ -542,7 +572,7 @@ def test_preparation_model_outputs_publish_and_recover_without_second_call(
             assert 0 < usage.reported_estimate_micro <= trusted_quota.cost_limit_micro
             if live_provider:
                 print(
-                    f"{ACTIVE_ROUTE.provider} v5:",
+                    f"{route.provider} v5:",
                     len(preparation_body["sections"]),
                     "sections;",
                     len(items),

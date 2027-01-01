@@ -28,7 +28,7 @@ from cr_core.model_provider_store import (
     require_provider,
     stored_key,
 )
-from cr_core.preparation_model_policy import preparation_policy_status
+from cr_core.preparation_model_policy import preparation_policy_overview
 from cr_core.research.model_providers import route_for_provider
 from cr_core.sources.embedding import embedding_summary
 from cr_core.tenancy import WorkspaceContext, workspace_session
@@ -130,7 +130,7 @@ def get_model_providers(
         "providers": providers,
         "active_provider": active,
         "fallback_provider": "platform",
-        "preparation_policy": preparation_policy_status(settings, identity),
+        **preparation_policy_overview(settings, identity, engine),
         "embedding": embedding_summary(settings),
     }
 
@@ -228,20 +228,26 @@ def save_model_provider(
             raise ModelProviderError("model_provider_revision_conflict")
         if supplied_key:
             save_provider_credential_in_session(session, identity, settings, selected, supplied_key)
+        disabled = None
         if payload.enabled:
-            session.execute(
-                text(
-                    """
+            disabled = (
+                session.execute(
+                    text(
+                        """
                     UPDATE user_model_provider_settings SET enabled=false,revision=revision+1,updated_at=now()
                     WHERE workspace_id=:workspace AND owner_id=:actor
                       AND provider<>:provider AND enabled
+                    RETURNING provider,revision,updated_at
                     """
-                ),
-                {
-                    "workspace": identity.workspace_id,
-                    "actor": identity.actor_id,
-                    "provider": selected,
-                },
+                    ),
+                    {
+                        "workspace": identity.workspace_id,
+                        "actor": identity.actor_id,
+                        "provider": selected,
+                    },
+                )
+                .mappings()
+                .one_or_none()
             )
         row = (
             session.execute(
@@ -277,7 +283,10 @@ def save_model_provider(
             .mappings()
             .one()
         )
-    return _provider_view(settings, selected, dict(row), supplied_key or existing_key)
+    saved = _provider_view(settings, selected, dict(row), supplied_key or existing_key)
+    if disabled:
+        saved["deactivated"] = {**disabled, "updated_at": disabled["updated_at"].isoformat()}
+    return saved
 
 
 def remove_model_provider_key(

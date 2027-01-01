@@ -15,12 +15,12 @@ import {
 import {
   ApiError, decideModelPlan, decideProfilePlan, fetchModelPlan, fetchProfilePlan, rebindModelPlan,
 } from "../../lib/research-api";
-import { preparationPlanErrorMessage } from "../../lib/preparation-plan-error";
+import { confirmationRejected, preparationPlanErrorMessage } from "../../lib/preparation-plan-error";
 import {
   fetchPreparationPlan, fetchRolePreparationContext, preparationMemoryReferences,
   type PreparationPlanReceipt, type RolePreparationContext,
 } from "../../lib/roles-api";
-import { providerLabel } from "../../lib/model-providers";
+import { formatMicroCny, providerLabel } from "../../lib/model-providers";
 import { backgroundIsStale } from "../../lib/task-run-view";
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_rgba(0,102,255,0.14)]";
@@ -57,7 +57,10 @@ export default function PreparationPlanReview({
   const answerBatches = plan.snapshot.schema_version === "profile-plan-v2" ? plan.snapshot.answer_batches : undefined;
   const pending = plan.snapshot.plan.status === "pending_confirmation";
   usePendingPlanNav(plan.task_id, pending);
-  const providerName = modelConsent ? providerLabel(modelConsent.processing.provider) : "";
+  const destination = "byok_target" in plan ? plan.byok_target : null;
+  const destinationChanged = pending && modelConsent?.processing.provider === "custom" && !destination;
+  const providerName = modelConsent ? providerLabel(destination?.provider ?? modelConsent.processing.provider) : "";
+  const modelName = destination?.model ?? modelConsent?.processing.model;
   const adapterVersion = modelConsent?.processing.adapter_version;
   const checkQuestions = pending && ((adapterVersion === "deepseek-strict-preparation-report-v4" && !answerRound) ||
     (adapterVersion === "deepseek-strict-preparation-report-v5" && !answerBatches));
@@ -149,7 +152,7 @@ export default function PreparationPlanReview({
   }
 
   async function confirm() {
-    if (busyRef.current || !pending || !draft || needsQuestions || consent !== consentKey || unknown || loading) return;
+    if (busyRef.current || !pending || !draft || destinationChanged || needsQuestions || consent !== consentKey || unknown || loading) return;
     busyRef.current = true; setBusy(true); setError(null);
     try {
       const decide = modelConsent ? decideModelPlan : decideProfilePlan;
@@ -161,9 +164,9 @@ export default function PreparationPlanReview({
       setPlan(result); clearSetupDraft(); onTrack(result.task_id);
     } catch (cause) {
       if (!alive.current) return;
-      uncertainAttempt.current = cause instanceof ApiError && cause.status >= 400 && cause.status < 500 ? null :
-        { revision: plan.snapshot.plan.revision, digest: plan.digest };
-      setConsent(null); setUnknown(true);
+      const rejected = confirmationRejected(cause);
+      uncertainAttempt.current = rejected ? null : { revision: plan.snapshot.plan.revision, digest: plan.digest };
+      setConsent(null); setUnknown(!rejected);
       try {
         const latest = await readCurrent(true);
         if (latest && latest.snapshot.plan.status !== "confirmed" && alive.current &&
@@ -172,7 +175,8 @@ export default function PreparationPlanReview({
           setRebindable(cause instanceof ApiError && REBINDABLE_CODES.has(cause.code ?? ""));
         }
       } catch {
-        if (alive.current) setError("确认结果暂时无法核实。请先重新读取当前状态，再决定下一步。");
+        if (alive.current) setError(rejected ? preparationPlanErrorMessage(cause) :
+          "确认结果暂时无法核实。请先重新读取当前状态，再决定下一步。");
       }
     } finally { busyRef.current = false; if (alive.current) setBusy(false); }
   }
@@ -207,10 +211,10 @@ export default function PreparationPlanReview({
   }));
 
   return <div className={cn("min-w-0", embedded ? "" : "p-6 sm:p-7")}>
-    {error ? <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12.5px] leading-[1.6] text-red-700" role="alert">
-      <p className="m-0">{error}</p>
+    {error || destinationChanged ? <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12.5px] leading-[1.6] text-red-700" role="alert">
+      <p className="m-0">{error ?? "已审阅的模型服务已变更，请按当前授权重建方案。"}</p>
       <div className="mt-2 flex flex-wrap gap-3">
-        {rebindable ? <button type="button" disabled={busy || loading} className={cn("rounded px-1 font-medium underline", FOCUS_RING)} onClick={() => void rebind()}>{busy ? "正在重建…" : "按当前授权重新生成方案"}</button> : null}
+        {(rebindable || destinationChanged) && !unknown ? <button type="button" disabled={busy || loading} className={cn("rounded px-1 font-medium underline", FOCUS_RING)} onClick={() => void rebind()}>{busy ? "正在重建…" : "按当前授权重新生成方案"}</button> : null}
         <button type="button" disabled={busy || loading} className={cn("rounded px-1 font-medium underline", FOCUS_RING)} onClick={() => void reload()}>重新读取</button>
       </div>
     </div> : null}
@@ -250,17 +254,22 @@ export default function PreparationPlanReview({
           </div>
         </details>
         {pending ? <div className="mt-5 flex flex-wrap items-start justify-between gap-3 border-t border-slate-900/[0.06] pt-4">
-          <label className="flex items-start gap-2 text-[12px] leading-[1.6] text-slate-700"><input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-[#0066ff]" checked={consent === consentKey} onChange={(event) => setConsent(event.target.checked ? consentKey : null)} disabled={busy || unknown} /><span>我已阅读并同意本次任务的数据使用说明（<button type="button" className={cn("cursor-pointer rounded border-0 bg-transparent p-0 text-[#0066ff] underline underline-offset-2", FOCUS_RING)} onClick={() => setDisclosure(true)}>查看说明</button>）</span></label>
+          <label className="flex items-start gap-2 text-[12px] leading-[1.6] text-slate-700"><input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-[#0066ff]" checked={consent === consentKey} onChange={(event) => setConsent(event.target.checked ? consentKey : null)} disabled={busy || unknown || destinationChanged} /><span>我已阅读并同意本次任务的数据使用说明（<button type="button" className={cn("cursor-pointer rounded border-0 bg-transparent p-0 text-[#0066ff] underline underline-offset-2", FOCUS_RING)} onClick={() => setDisclosure(true)}>查看说明</button>）</span></label>
           <Link href={editHref} className={cn("rounded px-1 py-0.5 text-[12px] text-slate-500 no-underline hover:text-slate-900", FOCUS_RING)}>修改设置</Link>
         </div> : null}
       </> : null}
     </>}
 
     {pending ? <div className={cn("-mx-6 mt-6 flex flex-col justify-between gap-3 border-t border-slate-900/[0.06] bg-[#fafbfc] px-6 py-4 sm:-mx-7 sm:flex-row sm:items-center sm:px-7", embedded ? "" : "-mb-6 sm:-mb-7")}>
-      <span className="text-[12.5px] text-slate-500">预计耗时 1–2 分钟，确认后可先审阅报告</span>
+      <span className="min-w-0 break-words text-[12.5px] text-slate-600">
+        {modelConsent && !destinationChanged ? <>
+          {providerName} · {modelName}{destination && <> · {destination.host}</>}
+          <br />{modelConsent.limits.request_limit} 次调用 · {destination ? "折算额度" : "最多"} {formatMicroCny(modelConsent.quota.cost_limit_micro)}
+        </> : destinationChanged ? "待核对模型服务" : "仅使用已有资料"}
+      </span>
       <div className="flex shrink-0 items-center gap-2.5 self-end sm:self-auto">
-        <button type="button" disabled={busy || unknown || needsQuestions} onClick={() => setAbandoning(true)} className={cn("h-10 cursor-pointer rounded-lg border-0 bg-transparent px-3.5 text-[13px] font-medium text-slate-500 transition-colors hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-45", FOCUS_RING)}>放弃方案</button>
-        <button type="button" disabled={consent !== consentKey || busy || unknown || loading || needsQuestions || !draft} onClick={() => void confirm()} className={cn(BTN_PRIMARY, "h-10 px-5 text-[13px] font-medium", FOCUS_RING)}>{busy ? "正在确认…" : "确认并开始执行 →"}</button>
+        <button type="button" disabled={busy || unknown} onClick={() => setAbandoning(true)} className={cn("h-10 cursor-pointer rounded-lg border-0 bg-transparent px-3.5 text-[13px] font-medium text-slate-500 transition-colors hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-45", FOCUS_RING)}>放弃方案</button>
+        <button type="button" disabled={destinationChanged || consent !== consentKey || busy || unknown || loading || needsQuestions || !draft} onClick={() => void confirm()} className={cn(BTN_PRIMARY, "h-10 px-5 text-[13px] font-medium", FOCUS_RING)}>{busy ? "正在确认…" : "确认并开始执行 →"}</button>
       </div>
     </div> : null}
 
@@ -268,7 +277,14 @@ export default function PreparationPlanReview({
       <h2 id="preparation-data-title" className="m-0 text-[17px] font-semibold">本次任务的数据使用说明</h2>
       <dl className="mb-0 grid gap-3 text-[13px] leading-[1.65] text-slate-600 [&_dt]:font-medium [&_dt]:text-slate-900 [&_dd]:m-0">
         <div><dt>使用的数据</dt><dd>已保存的岗位描述、{hideBackground ? null : "个人背景片段、"}准备问题、补充回答及选定资料的摘录。</dd></div>
-        <div><dt>处理方式</dt><dd>{modelConsent ? `将上述内容发送至 ${providerName}（${modelConsent.processing.model}）处理，最多调用 ${modelConsent.limits.request_limit} 次，费用上限 ¥${(modelConsent.quota.cost_limit_micro / 1_000_000).toFixed(6).replace(/0+$/, "").replace(/\.$/, "")}。` : "在配置的服务内完成关键词检索与摘录整理，不调用外部大模型。"}</dd></div>
+        <div><dt>处理方式</dt><dd className="break-words">
+          {modelConsent ? destinationChanged ? "已审阅的目标已变更，请先重建方案。" : <>
+            发送至 {providerName}（{modelName}）{destination && <> · {destination.host}</>}，最多调用 {modelConsent.limits.request_limit} 次。
+            输入上限 {modelConsent.limits.input_ceiling} token，输出上限 {modelConsent.limits.output_ceiling} token。
+            {destination ? <>平台折算额度 {formatMicroCny(modelConsent.quota.cost_limit_micro)}，实际费用以自带服务商账单为准。</>
+              : <>费用上限 {formatMicroCny(modelConsent.quota.cost_limit_micro)}。</>}
+          </> : "在配置的服务内完成关键词检索与摘录整理，不调用外部大模型。"}
+        </dd></div>
         <div><dt>执行范围</dt><dd>本次时间上限 {binding.time_budget_seconds / 60} 分钟。执行可能失败或只得到部分结果。</dd></div>
         {modelConsent ? <div><dt>授权有效期</dt><dd>{new Date(modelConsent.valid_from).toLocaleString("zh-CN")} 至 {new Date(modelConsent.expires_at).toLocaleString("zh-CN")}。</dd></div> : null}
       </dl>

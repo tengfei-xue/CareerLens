@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from importlib.metadata import version
 from pathlib import Path
 from typing import Protocol
+from urllib import request as proxy_settings
 from urllib.parse import urlsplit
 
 import httpx
@@ -192,6 +193,25 @@ class LocalEmbedding:
             raise SourceError("embedding_inference_failed") from None
 
 
+def _windows_proxy_fallback(endpoint: str) -> str | None:
+    # On Windows urllib treats every *_PROXY setting (even EMBEDDING_PROXY)
+    # as a proxy scheme. That suppresses the entire system proxy registry.
+    registry = getattr(proxy_settings, "getproxies_registry", None)
+    if registry is None:
+        return None
+    env = proxy_settings.getproxies_environment()
+    if not env.keys() & {"embedding", "live_embedding"} or env.keys() & {"https", "http", "all"}:
+        return None
+    host = urlsplit(endpoint).hostname
+    if (
+        not host
+        or proxy_settings.proxy_bypass_environment(host, env)
+        or proxy_settings.proxy_bypass_registry(host)
+    ):
+        return None
+    return registry().get("https")
+
+
 class RemoteEmbedding:
     """Bounded OpenAI-compatible embedding client; the key stays in memory only."""
 
@@ -248,7 +268,7 @@ class RemoteEmbedding:
         self._api_key = key
         self._endpoint = endpoint
         self._trust_env = proxy == "system"
-        self._proxy = None if self._trust_env else proxy
+        self._proxy = _windows_proxy_fallback(endpoint) if self._trust_env else proxy
         self._timeout = timeout
         self._max_attempts = max_attempts
         self._retry_delays = retry_delays

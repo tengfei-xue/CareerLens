@@ -25,15 +25,16 @@ import {
   type JobIntentSuggestion,
   type RoleRecord,
 } from "../../lib/roles-api";
-import { fetchTaskCatalog } from "../../lib/task-catalog";
-import { fetchSchedule, importRequirementItem, ScheduleApiError, type Schedule } from "../../lib/preparation-schedule-api";
+import { latestRoleReports } from "../../lib/task-catalog";
+import { fetchSchedule, importRequirementItem, ScheduleApiError } from "../../lib/preparation-schedule-api";
 import { retryAfterSessionRace } from "../../lib/session-retry";
 import { EMPTY_PROFILE, fetchProfile, ProfileApiError, saveProfile, type PersonalProfile } from "../../lib/profile-api";
 import { rememberListQuery } from "../../lib/list-return";
 import { compareSelectionSearch, MIN_COMPARE_ROLES } from "../../lib/compare-selection";
 import { DEFAULT_FILTERS, FACET_ORDER, facetTriggerLabel, type RoleFilters } from "../../lib/role-filter-data";
 import { facetCoverage, matchesFilters, searchMatches, type FilterableRole } from "../../lib/role-match";
-import { boardColumnOf, readBoard, writeBoard, type BoardColumn } from "../../lib/role-board-store";
+import { useRoleBoard } from "./use-role-board";
+import { boardColumnOf } from "../../lib/role-board-store";
 import {
   asSavedRole,
   discoveryRoleView,
@@ -108,9 +109,8 @@ export default function RolesWorkspace() {
   const [intent, setIntent] = useState<JobIntentSuggestion | null>(null);
   const [intentReady, setIntentReady] = useState(false);
   const [intentRefresh, setIntentRefresh] = useState(0);
-  const [reportRoleIds, setReportRoleIds] = useState<Set<string>>(new Set());
+  const [reports, setReports] = useState<Map<string, string>>(new Map());
 
-  const [board, setBoard] = useState<Record<string, BoardColumn>>({});
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [anchor, setAnchor] = useState<DetailAnchor>("jd");
   const [matchFilter, setMatchFilter] = useState<MatchFilter>("all");
@@ -130,7 +130,6 @@ export default function RolesWorkspace() {
   /* 「查找已完成」提示条是否已经自动收起。 */
   const [noticeDismissed, setNoticeDismissed] = useState(false);
   const dismissToast = useCallback(() => setToast(null), []);
-  const scheduleRef = useRef<Schedule | null>(null);
   const saveIdentities = useRef(new Map<string, string>());
   const { confirm, dialog: confirmDialog } = useConfirm();
 
@@ -150,7 +149,7 @@ export default function RolesWorkspace() {
     target: discoveryTarget,
     city: filters.city !== "全国" ? filters.city : jobCity,
   });
-  const comparisons = useRoleComparisons();
+  const comparisons = useRoleComparisons(roles);
 
   const showToast = useCallback((message: string, undo: (() => void) | null = null) => {
     setToast({ key: Date.now(), message, undo });
@@ -193,7 +192,8 @@ export default function RolesWorkspace() {
     return () => { active = false; };
   }, [rolesRefresh]);
 
-  useEffect(() => { setBoard(readBoard()); }, []);
+  const progress = useRoleBoard(view === "pipeline", roles, rolesRefresh, showToast);
+  const { board } = progress;
 
   /* 已归档岗位在看板视图下读取一次：折叠条上要显示条数，展开后直接列出。 */
   useEffect(() => {
@@ -224,17 +224,14 @@ export default function RolesWorkspace() {
     return () => { active = false; };
   }, [intentRefresh]);
 
-  /* 哪些岗位已有可读报告：来自任务目录，按 role_id 归集。读不到时一律按「没有报告」处理，不编造。 */
   useEffect(() => {
-    let active = true;
-    void fetchTaskCatalog({ resultsOnly: true, limit: 100 })
-      .then((page) => {
-        if (!active) return;
-        setReportRoleIds(new Set(page.items.map((item) => item.role_id).filter((id): id is string => Boolean(id))));
-      })
-      .catch(() => { if (active) setReportRoleIds(new Set()); });
-    return () => { active = false; };
-  }, [rolesRefresh]);
+    const controller = new AbortController();
+    const { signal } = controller;
+    void latestRoleReports(roles ?? [], signal).then((value) => {
+      if (!signal.aborted) setReports(value);
+    }).catch(() => { if (!signal.aborted) setReports(new Map()); });
+    return () => controller.abort();
+  }, [roles]);
 
   const comparisonInput = useCallback((key: string) => {
     const entry = comparisons.entryOf(key);
@@ -312,28 +309,6 @@ export default function RolesWorkspace() {
     return [...byKey.values()];
   }, [savedViews]);
 
-  /* 触发对照读取：进入视图的岗位都要有对照结果。 */
-  useEffect(() => {
-    for (const view of splitList.slice(0, 12)) {
-      if (view.kind === "saved" && view.roleId) comparisons.ensureSaved(view.roleId);
-      else if (view.kind === "discovery" && discovery.comparisonAvailable) {
-        const item = discovery.records.find((record) => `nowcoder:${record.platform_job_id}` === view.key);
-        if (item) comparisons.ensureDiscovery(item);
-      }
-    }
-  }, [splitList, discovery.records, discovery.comparisonAvailable, comparisons]);
-
-  useEffect(() => {
-    if (view !== "pipeline") return;
-    for (const view of boardViews.slice(0, 12)) {
-      if (view.kind === "saved" && view.roleId) comparisons.ensureSaved(view.roleId);
-      else if (view.kind === "discovery" && discovery.comparisonAvailable) {
-        const item = discovery.records.find((record) => `nowcoder:${record.platform_job_id}` === view.key);
-        if (item) comparisons.ensureDiscovery(item);
-      }
-    }
-  }, [view, boardViews, discovery.records, discovery.comparisonAvailable, comparisons]);
-
   /* 排序按平滑后的命中比例（命中数 + 1）/（要求数 + 2）：1/1 = 100% 这种小样本
      不会压过真正对得上多条要求的岗位。没有对照结果的岗位排在最后。 */
   const filteredSplit = useMemo(() => {
@@ -391,15 +366,24 @@ export default function RolesWorkspace() {
     return filteredSplit.find((view) => splitKeyOf(view) === selectedKey) ?? null;
   }, [filteredSplit, selectedKey]);
 
+  useEffect(() => {
+    if (view !== "split" || !discovery.comparisonAvailable) return;
+    const visible = new Set(filteredSplit.slice(0, 12).map((item) => item.key));
+    if (selectedRole) visible.add(selectedRole.key);
+    for (const item of discovery.records) {
+      if (visible.has("nowcoder:" + item.platform_job_id)) comparisons.ensureDiscovery(item);
+    }
+  }, [view, filteredSplit, selectedRole, discovery.records, discovery.comparisonAvailable, comparisons]);
+
   const boardCards = useMemo<BoardCard[]>(() => {
     return boardViews
       .map((view) => ({
         role: view,
         column: boardColumnOf(board, boardKeyOf(view)),
-        hasReport: Boolean(view.roleId && reportRoleIds.has(view.roleId)),
+        reportHref: reports.get(view.roleId ?? ""),
       }))
       .filter((card) => searchMatches({ title: card.role.title, company: card.role.company, text: `${card.role.duties.join(" ")} ${card.role.requirements.join(" ")}` }, query));
-  }, [boardViews, board, reportRoleIds, query]);
+  }, [boardViews, board, reports, query]);
 
   const boardGaps = useMemo(() => {
     const gaps: Array<{ key: string; text: string; roleTitle: string; company: string | null; evidence: string }> = [];
@@ -424,7 +408,7 @@ export default function RolesWorkspace() {
     [boardViews, drawerKey],
   );
 
-  const savedCount = boardCards.length;
+  const savedCount = boardViews.length;
   const compareHref = useMemo(() => {
     const ids = boardCards.map((card) => card.role.roleId).filter((id): id is string => Boolean(id)).slice(0, 3);
     if (ids.length < MIN_COMPARE_ROLES) return null;
@@ -438,14 +422,6 @@ export default function RolesWorkspace() {
     const search = params.toString();
     window.history.replaceState(null, "", search ? `/roles?${search}` : "/roles");
     rememberListQuery(search ? `/roles?${search}` : "/roles");
-  }
-
-  function updateBoard(key: string, column: BoardColumn) {
-    setBoard((current) => {
-      const next = { ...current, [key]: column };
-      writeBoard(next);
-      return next;
-    });
   }
 
   async function skipRole(view: RoleDetailView) {
@@ -482,10 +458,8 @@ export default function RolesWorkspace() {
     }
     setPractices((current) => ({ ...current, [rowKey]: { status: "adding", message: null } }));
     try {
-      const schedule = scheduleRef.current ?? await fetchSchedule();
-      scheduleRef.current = schedule;
-      const next = await importRequirementItem(schedule.revision, roleId, requirementLine);
-      scheduleRef.current = next;
+      const schedule = await fetchSchedule();
+      await importRequirementItem(schedule.revision, roleId, requirementLine);
       setPractices((current) => ({ ...current, [rowKey]: { status: "added", message: null } }));
       showToast("已将这条要求加入每日安排");
     } catch (cause) {
@@ -518,7 +492,6 @@ export default function RolesWorkspace() {
         [identityKey]: { record, discoveryKey: `nowcoder:${item.platform_job_id}` },
       }));
       setSelectedKey(identityKey);
-      comparisons.ensureSaved(record.id);
       setRolesRefresh((value) => value + 1);
       showToast("已加入「我的岗位看板」");
     } catch (cause) {
@@ -612,7 +585,6 @@ export default function RolesWorkspace() {
     }
   }
 
-  const boardEmpty = roles !== null && !boardCards.length;
   const filtersActive = filters.city !== "全国" || Object.entries(filters).some(([key, value]) => key !== "city" && value !== "不限");
 
   return (
@@ -805,7 +777,7 @@ export default function RolesWorkspace() {
               practices={practices}
               onAddPractice={(rowKey, text) => void addPractice(rowKey, text)}
               inBoard={selectedRole?.kind === "saved"}
-              hasReport={Boolean(selectedRole?.roleId && reportRoleIds.has(selectedRole.roleId))}
+              reportHref={reports.get(selectedRole?.roleId ?? "")}
               saving={savingDiscovery === selectedRole?.key}
               onSaveToBoard={selectedRole?.kind === "discovery" ? () => void saveDiscovery(selectedRole) : null}
               emptyHint={filteredSplit.length ? "请选择一个岗位查看详情" : "请放宽筛选条件或手动粘贴链接"}
@@ -814,7 +786,21 @@ export default function RolesWorkspace() {
         </section>
       ) : (
         <section className="space-y-4">
-          {boardEmpty ? (
+          {progress.pending > 0 && !progress.error ? (
+            <button type="button" disabled={progress.disabled} onClick={progress.sync} className={cn(BTN_GHOST, "text-[13px] text-[#0066ff]")}>
+              同步本机进度（{progress.pending} 个岗位）
+            </button>
+          ) : null}
+          {progress.error ? (
+            <div role="alert" className="text-[13px] text-slate-700">无法读取岗位进度。<button type="button" onClick={progress.reload} className={BTN_GHOST}>重试</button></div>
+          ) : !roles && rolesError ? null : progress.loading || !roles ? (
+            <p role="status" className="text-[13px] text-slate-500">正在读取岗位看板…</p>
+          ) : savedCount > 0 && !boardCards.length ? (
+            <div className={cn(SURFACE_CARD, "p-10 text-center")}>
+              <p className="m-0 text-[13px] font-medium text-slate-700">没有匹配的岗位</p>
+              <button type="button" onClick={() => setQuery("")} className={cn(BTN_GHOST, "mt-3 h-8 px-3 text-[12px]")}>清空搜索</button>
+            </div>
+          ) : !savedCount ? (
             <div className={cn(SURFACE_CARD, "p-10 text-center")}>
               <p className="m-0 text-[13px] font-medium text-slate-700">看板里还没有岗位</p>
               <p className="m-0 mt-1 text-[12px] text-slate-500">粘贴招聘链接添加第一个目标岗位，或在「发现与对照」里把感兴趣的岗位加入看板。</p>
@@ -826,10 +812,8 @@ export default function RolesWorkspace() {
             <RoleBoard
               cards={boardCards}
               onOpen={(key) => { setDrawerKey(key); setMatchFilter("all"); }}
-              onColumn={(key, column: BoardColumn) => {
-                updateBoard(key, column);
-                showToast(`已移动至「${column}」`);
-              }}
+              disabled={progress.disabled}
+              onColumn={progress.move}
               onAdd={() => { setPasteError(null); setPasteOpen(true); }}
               gaps={boardGaps}
               practices={practices}
@@ -885,16 +869,13 @@ export default function RolesWorkspace() {
       <RoleBoardDrawer
         role={drawerRole}
         column={drawerRole ? boardColumnOf(board, boardKeyOf(drawerRole)) : "关注中"}
-        hasReport={Boolean(drawerRole?.roleId && reportRoleIds.has(drawerRole.roleId))}
+        reportHref={reports.get(drawerRole?.roleId ?? "")}
         filter={matchFilter}
         onFilter={setMatchFilter}
         practices={practices}
         onAddPractice={(rowKey, text) => void addPractice(rowKey, text)}
-        onColumn={(column) => {
-          if (!drawerRole) return;
-          updateBoard(boardKeyOf(drawerRole), column);
-          showToast(`已移动至「${column}」`);
-        }}
+        disabled={progress.disabled}
+        onColumn={(column) => { if (drawerRole) progress.move(boardKeyOf(drawerRole), column); }}
         onEdit={drawerRole?.roleId ? () => {
           const record = roles?.find((role) => role.id === drawerRole.roleId) ?? null;
           if (record) { setDrawerKey(null); setEditing(record); }
@@ -910,7 +891,7 @@ export default function RolesWorkspace() {
             }
             const confirmed = await confirm({
               title: `把「${drawerRole.title}」移出看板？`,
-              description: "移出看板后这个岗位会被归档，岗位原文与已有任务记录保留，可随时恢复。",
+              description: "移出看板后这个岗位会被归档，岗位原文、进度、面试复盘和已有任务记录保留，可随时恢复。",
               confirmLabel: "移出看板",
               danger: true,
             });

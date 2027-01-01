@@ -140,7 +140,8 @@ def role_diagnostic_aggregate(
     result = aggregate_comparisons(rows)
     if include_requirements:
         # The matrix, evidence drawer and write commands share these exact comparison rows.
-        for summary, (_, requirements) in zip(result["roles"], rows, strict=True):
+        for summary, (role, requirements) in zip(result["roles"], rows, strict=True):
+            summary["role_revision"] = role["revision"]
             summary["requirements"] = [
                 {**item, "requirement_sha256": requirement_sha256(item["text"])}
                 for item in requirements

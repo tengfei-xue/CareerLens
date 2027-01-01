@@ -123,6 +123,7 @@ from cr_api.profile_routes import create_profile_router
 from cr_api.rate_limit import RateLimitExceeded, enforce_sliding_window, hashed_key
 from cr_api.recovery_keys import LocalRecoveryKeys
 from cr_api.research_routes import create_research_router
+from cr_api.role_progress_routes import create_role_progress_router
 from cr_api.saved_resource_routes import create_saved_resource_router
 
 logger = logging.getLogger("cr.api")
@@ -814,6 +815,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return await run_in_threadpool(
             list_roles, engine, controlled_identity(request), archived=archived
         )
+
+    app.include_router(
+        create_role_progress_router(
+            engine=engine,
+            identity_for=controlled_identity,
+            require_write=require_local_write_origin,
+        )
+    )
 
     app.include_router(
         create_job_discovery_router(

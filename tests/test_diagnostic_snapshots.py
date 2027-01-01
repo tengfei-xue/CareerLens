@@ -107,3 +107,14 @@ def test_snapshot_history_keeps_only_latest_fifty(db):
     assert result["items"][-1]["hits"] == 1
     assert result["revision"] == 51
     assert len(list_snapshots(db.app, owner)["items"]) == 50
+
+
+def test_snapshot_only_deduplicates_the_latest_value_in_each_scope(db):
+    owner = new_identity(db)
+    record_snapshot(db.app, owner, snapshot(60))
+    record_snapshot(db.app, owner, snapshot(72))
+    record_snapshot(db.app, owner, snapshot(45, scope="已投递"))
+    assert not record_snapshot(db.app, owner, snapshot(72))["created"]
+    reverted = record_snapshot(db.app, owner, snapshot(60))
+    assert reverted["created"]
+    assert [item["score"] for item in reverted["items"]] == [60, 45, 72, 60]

@@ -182,6 +182,8 @@ async function request(path: string, init?: RequestInit): Promise<unknown> {
   return response.json();
 }
 
+export { request as roleRequest };
+
 export async function fetchJobIntent(): Promise<JobIntentSuggestion> {
   const data = record(await request("/v1/profile/job-intent"));
   if (data.schema_version !== "job-intent-suggestion-v1" ||

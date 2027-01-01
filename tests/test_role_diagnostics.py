@@ -178,6 +178,7 @@ def test_aggregate_endpoint_reads_saved_profile_and_roles(db, local_headers, aut
             "/v1/diagnostics/aggregate?include_requirements=true", headers=local_headers
         ).json()
         assert detailed["kpis"] == data["kpis"]
+        assert detailed["roles"][0]["role_revision"] == comparison["role_revision"]
         assert detailed["roles"][0]["requirements"] == [
             {**row, "requirement_sha256": requirement_sha256(row["text"])}
             for row in comparison["requirements"]

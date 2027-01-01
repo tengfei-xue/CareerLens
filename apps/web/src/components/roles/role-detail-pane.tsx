@@ -20,7 +20,7 @@ export default function RoleDetailPane({
   practices,
   onAddPractice,
   inBoard,
-  hasReport,
+  reportHref,
   saving,
   onSaveToBoard,
   emptyHint,
@@ -34,7 +34,7 @@ export default function RoleDetailPane({
   onAddPractice: (rowKey: string, text: string) => void;
   /** 已保存岗位固定在看板里；发现岗位保存后才进入看板。 */
   inBoard: boolean;
-  hasReport: boolean;
+  reportHref: string | undefined;
   saving: boolean;
   onSaveToBoard: (() => void) | null;
   emptyHint: string;
@@ -119,8 +119,8 @@ export default function RoleDetailPane({
                 {saving ? "正在保存…" : "加入并开始准备"}
               </button>
             ) : null}
-            {hasReport ? (
-              <Link href="/results" className={`${BTN_GHOST} h-[34px] px-3 text-[12.5px] font-medium text-emerald-700 no-underline`}>
+            {reportHref ? (
+              <Link href={reportHref} className={`${BTN_GHOST} h-[34px] px-3 text-[12.5px] font-medium text-emerald-700 no-underline`}>
                 <FileText className="size-3.5" />
                 查看准备报告
               </Link>

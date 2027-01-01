@@ -61,6 +61,15 @@ _SECTIONS = {
                archived,description,content_sha256,created_at FROM role_versions
         WHERE workspace_id=:workspace AND owner_id=:actor ORDER BY role_id,revision
     """,
+    "role_progress": """
+        SELECT role_id,role_revision,revision,stage,updated_at FROM role_progress
+        WHERE workspace_id=:workspace AND owner_id=:actor ORDER BY role_id
+    """,
+    "interview_reviews": """
+        SELECT id,role_id,role_revision,revision,interview_date,round_name,outcome,notes,
+               next_practice,updated_at FROM interview_reviews
+        WHERE workspace_id=:workspace AND owner_id=:actor ORDER BY role_id,interview_date,id
+    """,
     "job_postings": """
         SELECT platform,platform_job_id,title,company,city,salary,requirements,duties,career,
                source_url,fetched_at,deliver_end,status,created_at,updated_at

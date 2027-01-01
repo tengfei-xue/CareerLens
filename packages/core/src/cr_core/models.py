@@ -1,6 +1,6 @@
 """S1 identity and immutable source-location records; no authentication or ingestion."""
 
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID, uuid4
 
 from pgvector.sqlalchemy import VECTOR
@@ -8,6 +8,7 @@ from sqlalchemy import (
     BigInteger,
     CheckConstraint,
     Computed,
+    Date,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
@@ -397,6 +398,75 @@ class ProfileVersion(Base):
         CheckConstraint("revision > 0", name="ck_profile_versions_revision"),
         CheckConstraint("revision <= 100000", name="ck_profile_versions_revision_limit"),
         Index("ix_profile_versions_source", "workspace_id", "source_version_id"),
+    )
+
+
+class RoleProgress(Base):
+    __tablename__ = "role_progress"
+    workspace_id: Mapped[UUID] = mapped_column(primary_key=True)
+    owner_id: Mapped[UUID] = mapped_column(primary_key=True)
+    role_id: Mapped[UUID] = mapped_column(primary_key=True)
+    role_revision: Mapped[int] = mapped_column(Integer)
+    revision: Mapped[int] = mapped_column(Integer)
+    stage: Mapped[str] = mapped_column(String(16))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "owner_id", "role_id", "role_revision"],
+            [
+                "role_versions.workspace_id",
+                "role_versions.owner_id",
+                "role_versions.role_id",
+                "role_versions.revision",
+            ],
+            name="fk_role_progress_role",
+        ),
+        CheckConstraint("revision > 0", name="ck_role_progress_revision"),
+        CheckConstraint(
+            "stage IN ('watching','preparing','applied')", name="ck_role_progress_stage"
+        ),
+    )
+
+
+class InterviewReview(Base):
+    __tablename__ = "interview_reviews"
+    workspace_id: Mapped[UUID] = mapped_column(primary_key=True)
+    owner_id: Mapped[UUID] = mapped_column(primary_key=True)
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    role_id: Mapped[UUID] = mapped_column()
+    role_revision: Mapped[int] = mapped_column(Integer)
+    revision: Mapped[int] = mapped_column(Integer)
+    interview_date: Mapped[date] = mapped_column(Date)
+    round_name: Mapped[str] = mapped_column(String(60))
+    outcome: Mapped[str] = mapped_column(String(16))
+    notes: Mapped[str] = mapped_column(String(4000))
+    next_practice: Mapped[str] = mapped_column(String(240))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "owner_id", "role_id", "role_revision"],
+            [
+                "role_versions.workspace_id",
+                "role_versions.owner_id",
+                "role_versions.role_id",
+                "role_versions.revision",
+            ],
+            name="fk_interview_reviews_role",
+        ),
+        CheckConstraint("revision > 0", name="ck_interview_reviews_revision"),
+        CheckConstraint("btrim(round_name) <> ''", name="ck_interview_reviews_round"),
+        CheckConstraint(
+            "outcome IN ('pending','passed','rejected','offer')",
+            name="ck_interview_reviews_outcome",
+        ),
+        Index(
+            "ix_interview_reviews_role",
+            "workspace_id",
+            "owner_id",
+            "role_id",
+            "interview_date",
+            "id",
+        ),
     )
 
 

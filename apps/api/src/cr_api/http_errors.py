@@ -308,7 +308,14 @@ def register_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RoleError)
     async def role_error(request: Request, exc: RoleError):
-        if exc.code in {"role_revision_conflict", "role_request_id_conflict"}:
+        if exc.code in {"active_role_not_found", "review_not_found"}:
+            return error(request, 404, exc.code.upper(), "Role or review not found")
+        if exc.code in {
+            "role_revision_conflict",
+            "role_request_id_conflict",
+            "progress_conflict",
+            "review_conflict",
+        }:
             return error(
                 request,
                 409,

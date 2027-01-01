@@ -174,7 +174,7 @@ def _view(
     }
 
 
-def _locked(session, identity, expected_revision):
+def _lock_schedule(session, identity):
     session.execute(
         text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
         {"key": f"schedule:{identity.workspace_id}:{identity.actor_id}"},
@@ -187,6 +187,11 @@ def _locked(session, identity, expected_revision):
         )
         .with_for_update()
     )
+    return row
+
+
+def _locked(session, identity, expected_revision):
+    row = _lock_schedule(session, identity)
     if (row.revision if row else 0) != expected_revision:
         raise ScheduleError("schedule_revision_conflict")
     return row
@@ -281,6 +286,53 @@ def add_manual_item(engine: Engine, identity: WorkspaceContext, payload: AddManu
             raise ScheduleError("schedule_empty_title")
         row = _save(session, identity, row, [*items, new_item], _availability(row))
         return _view(session, identity, row, datetime.now(timezone.utc))
+
+
+def active_manual_practice_ids(session, identity: WorkspaceContext, role_id: UUID) -> set[str]:
+    """Resolve links without transferring the entire schedule and completion notes."""
+    return set(
+        session.scalars(
+            text("""
+        SELECT item->>'id'
+        FROM preparation_schedules s CROSS JOIN LATERAL jsonb_array_elements(s.items_json) item
+        WHERE s.workspace_id=:workspace AND s.owner_id=:actor
+          AND item->>'manual_role_id'=:role AND item->>'status' <> 'removed'
+    """),
+            {"workspace": identity.workspace_id, "actor": identity.actor_id, "role": str(role_id)},
+        )
+    )
+
+
+def ensure_manual_practice(
+    session, identity: WorkspaceContext, item_id: UUID, role_id: UUID, title: str
+) -> None:
+    """Append or restore under the schedule lock, preserving all user edits."""
+    row = _lock_schedule(session, identity)
+    items = _items(row)
+    for index, item in enumerate(items):
+        if item.id != item_id:
+            continue
+        if item.origin != "manual" or item.manual_role_id != role_id:
+            raise ScheduleError("schedule_item_exists")
+        if item.status != "removed":
+            return
+        updates = _progress_change(item, "restore", "", datetime.now(timezone.utc))
+        items[index] = item.model_copy(update=updates)
+        break
+    else:
+        items.append(
+            StoredItem(
+                id=item_id,
+                title=title,
+                estimated_minutes=30,
+                priority=2,
+                manual_role_id=role_id,
+                origin="manual",
+                status="accepted",
+                user_override=True,
+            )
+        )
+    _save(session, identity, row, items, _availability(row))
 
 
 def remove_schedule_items(

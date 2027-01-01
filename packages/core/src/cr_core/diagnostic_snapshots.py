@@ -66,7 +66,8 @@ def record_snapshot(
     with workspace_session(engine, identity) as session:
         row = _locked_preferences(session, identity)
         items = list(row.diagnostic_snapshots) if row else []
-        if any(_matches(item, payload) for item in items):
+        latest = next((item for item in items if item.get("scope") == payload.scope), None)
+        if latest is not None and _matches(latest, payload):
             return _view(items, row.revision if row else 0, created=False)
         entry = {
             "id": str(uuid4()),

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dropSupersededWaiting, fetchResultCatalog, fetchTaskCatalog, fetchTaskOverview, type OverviewTask } from "./task-catalog.ts";
+import { latestRoleReports, dropSupersededWaiting, fetchResultCatalog, fetchTaskCatalog, fetchTaskOverview, type OverviewTask } from "./task-catalog.ts";
 
 const item = { task_id: "00000000-0000-4000-8000-000000000001", goal: "SQL面试准备",
   status: "partial", current_run_id: null, created_at: "2026-11-15T12:00:00Z",
@@ -147,4 +147,21 @@ test("overview keeps legacy responses and rejects totals smaller than the report
     globalThis.fetch = async () => Response.json({ ...data, report_count: 0 });
     await assert.rejects(read());
   } finally { globalThis.fetch = original; }
+});
+
+test("岗位直达最近一份可读报告，跨页寻找并在全部找到时停止", async (t) => {
+  const role = { id: item.task_id };
+  const older = "00000000-0000-4000-8000-000000000002";
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    calls++;
+    const cursor = new URL(url).searchParams.get("cursor");
+    const row = { ...item, role_id: role.id };
+    if (!cursor) return Response.json({ items: [row], next_cursor: "next" });
+    assert.equal(cursor, "next");
+    return Response.json({ items: [{ ...row, report_available: true, task_id: older }, { ...row, report_available: true }], next_cursor: "last" });
+  });
+  const reports = await latestRoleReports([role], new AbortController().signal);
+  assert.equal(calls, 2);
+  assert.equal(reports.get(role.id), "/research/" + older + "/report");
 });

@@ -259,12 +259,16 @@ def get_role(engine, identity: WorkspaceContext, role_id: UUID) -> dict | None:
         return _view(version) if version else None
 
 
+def lock_role_writes(session, identity: WorkspaceContext) -> None:
+    session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+        {"key": f"{identity.workspace_id}:{identity.actor_id}"},
+    )
+
+
 def save_role(engine, identity: WorkspaceContext, request: SaveRole) -> dict:
     with workspace_session(engine, identity) as session:
-        session.execute(
-            text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
-            {"key": f"{identity.workspace_id}:{identity.actor_id}"},
-        )
+        lock_role_writes(session, identity)
         replay = session.scalar(
             select(RoleVersion).where(
                 RoleVersion.workspace_id == identity.workspace_id,

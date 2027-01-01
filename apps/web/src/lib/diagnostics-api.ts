@@ -6,10 +6,10 @@ import type { DiagnosticGap, DiagnosticSnapshot, DimensionSummary, RoleDiagnosti
 import { validComparisonRequirements, type RoleRequirement } from "./roles-api.ts";
 
 type DiagnosticRequirement = RoleRequirement & { requirement_sha256: string };
-type AggregateRole = { requirements?: DiagnosticRequirement[]; role_id: string; title: string | null; company: string | null; location: string | null; score: number | null; hits: number; gaps: number; total: number };
+type AggregateRole = { role_revision?: number; requirements?: DiagnosticRequirement[]; role_id: string; title: string | null; company: string | null; location: string | null; score: number | null; hits: number; gaps: number; total: number };
 type AggregateDimension = { id: string; label: string; short: string; my_score: number | null; avg_requirement: number | null; requirement_count: number; role_count: number };
 type AggregateGap = { key: string; text: string; dimension: string; dimension_label: string; role_ids: string[]; role_titles: string[]; row_keys: string[]; priority: "high" | "medium"; prep_suggestion: string | null };
-export type DiagnosticsAggregate = { dimensions: AggregateDimension[]; gaps: AggregateGap[]; roles: AggregateRole[]; kpis: { score: number | null; role_count: number; hits: number; total: number; coverage: number | null } };
+export type DiagnosticsAggregate = { profile_revision?: number; dimensions: AggregateDimension[]; gaps: AggregateGap[]; roles: AggregateRole[]; kpis: { score: number | null; role_count: number; hits: number; total: number; coverage: number | null } };
 
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("诊断数据格式无法识别");
@@ -57,10 +57,10 @@ export async function fetchDiagnosticsAggregate(signal?: AbortSignal, includeReq
         !requirements.every((item) => /^[0-9a-f]{64}$/.test(String(object(item).requirement_sha256))))) {
       throw new Error("岗位对照数据格式无法识别");
     }
-    return { ...(includeRequirements ? { requirements: requirements as DiagnosticRequirement[] } : {}), role_id: text(row.role_id)!, title: text(row.title, true), company: text(row.company, true), location: text(row.location, true), score: count(row.score, true), hits: count(row.hits)!, gaps: count(row.gaps)!, total: count(row.total)! };
+    return { ...(Number.isSafeInteger(row.role_revision) ? { role_revision: row.role_revision as number } : {}), ...(includeRequirements ? { requirements: requirements as DiagnosticRequirement[] } : {}), role_id: text(row.role_id)!, title: text(row.title, true), company: text(row.company, true), location: text(row.location, true), score: count(row.score, true), hits: count(row.hits)!, gaps: count(row.gaps)!, total: count(row.total)! };
   });
   const kpis = object(data.kpis);
-  return { dimensions, gaps, roles, kpis: { score: count(kpis.score, true), role_count: count(kpis.role_count)!, hits: count(kpis.hits)!, total: count(kpis.total)!, coverage: count(kpis.coverage, true) } };
+  return { ...(Number.isSafeInteger(data.profile_revision) ? { profile_revision: data.profile_revision as number } : {}), dimensions, gaps, roles, kpis: { score: count(kpis.score, true), role_count: count(kpis.role_count)!, hits: count(kpis.hits)!, total: count(kpis.total)!, coverage: count(kpis.coverage, true) } };
 }
 
 export function scopedAggregate(aggregate: DiagnosticsAggregate | null, roleIds: ReadonlySet<string>, diagnostics: Record<string, RoleDiagnostic>): {

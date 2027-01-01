@@ -116,6 +116,7 @@ export default function DeletionPreview() {
         <p className={PROSE} role="status">查询完成，未提交删除申请。统计时间：<time dateTime={preview.snapshot_at}>{new Date(preview.snapshot_at).toLocaleString("zh-CN", { hour12: false })}</time>。</p>
         <dl className={DATA_USE}>
           <div><dt>简历经历与目标岗位</dt><dd>{preview.counts.profile_versions} 个简历经历版本、{preview.counts.role_versions} 个岗位版本，包含历史版本。</dd></div>
+          <div><dt>投递与复盘</dt><dd>{preview.counts.role_progress} 条岗位进度、{preview.counts.interview_reviews} 条面试复盘。</dd></div>
           <div><dt>每日练习与收藏</dt><dd>{preview.counts.preparation_drafts} 份准备草稿、{preview.counts.preparation_schedules} 份日程、{preview.counts.saved_resources} 条收藏，包含已移除记录。</dd></div>
           <div><dt>面试准备与报告</dt><dd>{preview.counts.tasks} 个任务、{preview.counts.task_answers} 组补充回答、{preview.counts.runs} 次执行、{preview.counts.reports} 份报告，以及相应进展和恢复记录。</dd></div>
           <div><dt>偏好与我的经历</dt><dd>{preview.counts.preferences} 份偏好设置；{preview.memory_availability === "installed" ? `${preview.counts.memories} 条经历` : "我的经历尚未启用"}。</dd></div>

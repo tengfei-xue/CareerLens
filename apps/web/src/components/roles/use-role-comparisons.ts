@@ -1,13 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   fetchNowcoderComparison,
-  fetchRoleProfileComparison,
+  type RoleRecord,
   RoleApiError,
   type JobPostingRecommendation,
   type RoleRequirement,
 } from "../../lib/roles-api";
+import { fetchDiagnosticsAggregate } from "../../lib/diagnostics-api";
+import { retryAfterSessionRace } from "../../lib/session-retry";
 import type { ComparisonState } from "../../lib/role-view";
 
 export type ComparisonEntry = {
@@ -31,23 +33,52 @@ function failureMessage(cause: unknown): string {
 
 const MAX_CONCURRENT = 4;
 
-/* 背景对照按需读取：同一个岗位只发一次请求，最多 4 个并发，
-   列表滚动或切换视图不会重复拉取。 */
-export function useRoleComparisons() {
+// Saved roles share a single comparison snapshot. Discovery requests are keyed by posting version.
+export function useRoleComparisons(roles: RoleRecord[] | null) {
+  const [saved, setSaved] = useState<Record<string, ComparisonEntry>>({});
   const [entries, setEntries] = useState<Record<string, ComparisonEntry>>({});
-  const inflight = useRef(new Set<string>());
+  const requested = useRef(new Map<string, string>());
   const queue = useRef<Array<() => Promise<void>>>([]);
   const running = useRef(0);
-  const mounted = useRef(true);
   const controllers = useRef(new Map<string, AbortController>());
 
   useEffect(() => {
-    mounted.current = true;
+    if (!roles?.length) { setSaved({}); return; }
+    const controller = new AbortController();
+    const { signal } = controller;
+    setSaved({});
+    void retryAfterSessionRace(() => fetchDiagnosticsAggregate(signal, true)).then((aggregate) => {
+      if (signal.aborted) return;
+      const rows = new Map(aggregate.roles.map((row) => [row.role_id, row]));
+      const next: Record<string, ComparisonEntry> = {};
+      for (const role of roles) {
+        const row = rows.get(role.id);
+        const key = `saved:${role.id}`;
+        if (!aggregate.profile_revision) {
+          next[key] = { state: "unavailable", requirements: [], error: "还没有个人背景，无法逐条对照岗位要求。" };
+        } else if (row?.requirements && row.role_revision === role.revision) {
+          next[key] = { state: "ready", requirements: row.requirements, error: null };
+        } else {
+          next[key] = { state: "failed", requirements: [], error: "岗位已变更，请刷新列表。" };
+        }
+      }
+      setSaved(next);
+    }).catch((cause) => {
+      if (!signal.aborted) setSaved(Object.fromEntries(roles.map((role) => [`saved:${role.id}`, {
+        state: "failed", requirements: [], error: failureMessage(cause),
+      }])));
+    });
+    return () => controller.abort();
+  }, [roles]);
+
+  useEffect(() => {
     const active = controllers.current;
+    const versions = requested.current;
     return () => {
-      mounted.current = false;
       for (const controller of active.values()) controller.abort();
       active.clear();
+      versions.clear();
+      queue.current = [];
     };
   }, []);
 
@@ -62,62 +93,31 @@ export function useRoleComparisons() {
     }
   }, []);
 
-  const ensure = useCallback((key: string, load: (signal: AbortSignal) => Promise<RoleRequirement[]>) => {
-    if (inflight.current.has(key)) return;
-    inflight.current.add(key);
-    setEntries((current) => (current[key] ? current : { ...current, [key]: PENDING }));
+  const ensureDiscovery = useCallback((item: JobPostingRecommendation) => {
+    const key = "nowcoder:" + item.platform_job_id;
+    if (requested.current.get(key) === item.fetched_at) return;
+    requested.current.set(key, item.fetched_at);
+    controllers.current.get(key)?.abort();
     const controller = new AbortController();
     controllers.current.set(key, controller);
+    const { signal } = controller;
+    setEntries((current) => ({ ...current, [key]: PENDING }));
     queue.current.push(async () => {
+      if (signal.aborted) return;
       try {
-        const requirements = await load(controller.signal);
-        if (!mounted.current || controller.signal.aborted) return;
-        setEntries((current) => ({ ...current, [key]: { state: "ready", requirements, error: null } }));
+        const { requirements } = await fetchNowcoderComparison(item, signal);
+        if (!signal.aborted) setEntries((current) => ({ ...current, [key]: { state: "ready", requirements, error: null } }));
       } catch (cause) {
-        if (!mounted.current || controller.signal.aborted) return;
-        if (cause instanceof Error && cause.name === "AbortError") return;
-        setEntries((current) => ({ ...current, [key]: { state: "failed", requirements: [], error: failureMessage(cause) } }));
+        if (!signal.aborted) setEntries((current) => ({ ...current, [key]: { state: "failed", requirements: [], error: failureMessage(cause) } }));
       } finally {
-        inflight.current.delete(key);
-        controllers.current.delete(key);
+        if (controllers.current.get(key) === controller) controllers.current.delete(key);
       }
     });
     pump();
   }, [pump]);
 
-  const ensureSaved = useCallback((roleId: string) => {
-    ensure(`saved:${roleId}`, (signal) => fetchRoleProfileComparison(roleId).then((data) => data.requirements));
-  }, [ensure]);
-
-  const ensureDiscovery = useCallback((item: JobPostingRecommendation) => {
-    ensure(`nowcoder:${item.platform_job_id}`, (signal) =>
-      fetchNowcoderComparison(item, signal).then((data) => data.requirements));
-  }, [ensure]);
-
-  const entryOf = useCallback((key: string): ComparisonEntry | null => entries[key] ?? null, [entries]);
-
-  /* 重新读取某个岗位的对照结果（失败后重试、岗位原文更新后刷新）。 */
-  const reload = useCallback((key: string, load: (signal: AbortSignal) => Promise<RoleRequirement[]>) => {
-    const controller = controllers.current.get(key);
-    controller?.abort();
-    controllers.current.delete(key);
-    inflight.current.delete(key);
-    setEntries((current) => {
-      const next = { ...current };
-      delete next[key];
-      return next;
-    });
-    ensure(key, load);
-  }, [ensure]);
-
-  const reloadSaved = useCallback((roleId: string) => {
-    reload(`saved:${roleId}`, (signal) => fetchRoleProfileComparison(roleId).then((data) => data.requirements));
-  }, [reload]);
-
-  const reloadDiscovery = useCallback((item: JobPostingRecommendation) => {
-    reload(`nowcoder:${item.platform_job_id}`, (signal) =>
-      fetchNowcoderComparison(item, signal).then((data) => data.requirements));
-  }, [reload]);
-
-  return { entries, entryOf, ensureSaved, ensureDiscovery, reloadSaved, reloadDiscovery };
+  return useMemo(() => ({
+    entryOf: (key: string): ComparisonEntry | null => saved[key] ?? entries[key] ?? null,
+    ensureDiscovery,
+  }), [entries, saved, ensureDiscovery]);
 }

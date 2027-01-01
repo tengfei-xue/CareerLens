@@ -19,7 +19,7 @@ const COLUMNS: Array<{ key: BoardColumn; dot: string; hint: string }> = [
 export type BoardCard = {
   role: RoleDetailView;
   column: BoardColumn;
-  hasReport: boolean;
+  reportHref: string | undefined;
 };
 
 function cardAction(card: BoardCard, column: BoardColumn) {
@@ -32,13 +32,13 @@ function cardAction(card: BoardCard, column: BoardColumn) {
   }
   if (column === "准备中") {
     return (
-      <Link href="/preparation" className="text-[11.5px] font-medium text-[#0066ff] no-underline hover:underline">
+      <Link href={card.role.roleId ? "/preparation?roleId=" + encodeURIComponent(card.role.roleId) : "/preparation"} className="text-[11.5px] font-medium text-[#0066ff] no-underline hover:underline">
         继续准备
       </Link>
     );
   }
-  return card.hasReport ? (
-    <Link href="/results" className="text-[11.5px] font-medium text-emerald-700 no-underline hover:underline">
+  return card.reportHref ? (
+    <Link href={card.reportHref} className="text-[11.5px] font-medium text-emerald-700 no-underline hover:underline">
       查看报告
     </Link>
   ) : null;
@@ -51,6 +51,7 @@ function byMatch(a: BoardCard, b: BoardCard): number {
 
 export default function RoleBoard({
   cards,
+  disabled,
   onOpen,
   onColumn,
   onAdd,
@@ -60,6 +61,7 @@ export default function RoleBoard({
   compareHref,
 }: {
   cards: BoardCard[];
+  disabled: boolean;
   onOpen: (key: string) => void;
   onColumn: (key: string, column: BoardColumn) => void;
   onAdd: () => void;
@@ -139,7 +141,7 @@ export default function RoleBoard({
                             {role.comparison === "loading" ? "正在对照背景…" : "暂无对照结果"}
                           </span>
                         )}
-                        {card.hasReport ? <span className="ml-auto rounded bg-emerald-50 px-1.5 py-0.5 font-medium text-emerald-700">已有报告</span> : null}
+                        {card.reportHref ? <span className="ml-auto rounded bg-emerald-50 px-1.5 py-0.5 font-medium text-emerald-700">已有报告</span> : null}
                       </div>
 
                       <div
@@ -150,6 +152,7 @@ export default function RoleBoard({
                         <label className="sr-only" htmlFor={`board-status-${role.key}`}>看板状态</label>
                         <select
                           id={`board-status-${role.key}`}
+                          disabled={disabled}
                           value={card.column}
                           onChange={(event) => onColumn(role.key, event.target.value as BoardColumn)}
                           className="h-7 cursor-pointer rounded-md bg-slate-50 pr-5 pl-2 text-[11px] font-medium text-slate-700 ring-1 ring-slate-900/[0.08] outline-none focus-visible:ring-2 focus-visible:ring-[#0066ff]"
@@ -163,7 +166,7 @@ export default function RoleBoard({
                             onClick={() => onOpen(role.key)}
                             className="cursor-pointer border-0 bg-transparent p-0 text-[11.5px] font-medium text-slate-500 hover:text-[#0066ff]"
                           >
-                            详情
+                            {card.column === "已投递" ? "面试复盘" : "详情"}
                           </button>
                         </div>
                       </div>

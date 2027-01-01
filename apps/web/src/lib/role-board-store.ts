@@ -1,9 +1,6 @@
-/* 岗位看板的三列状态只保存在此浏览器里：后端 role_versions 没有看板状态字段，
-   也没有单独的看板接口。这里如实把它当作本机偏好处理，不冒充服务端状态。
-   「移出看板」走的不是这里：已保存岗位用真实的归档接口，没有本机状态。 */
-
 import { browserStorage, isRecord, text, type StorageLike } from "./workspace-store.ts";
 
+// Older versions kept stages on this device. Only import after explicit confirmation.
 export const ROLE_BOARD_KEY = "cr.workspace.role-board.v1";
 
 export type BoardColumn = "关注中" | "准备中" | "已投递";

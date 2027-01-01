@@ -332,7 +332,7 @@ test("练习标题截断到后端上限并标出省略", () => {
   assert.ok(practiceTitle(long).endsWith("…"));
 });
 
-test("看板列只保存在本地存储，默认落在关注中", () => {
+test("兼容旧版看板列，缺少记录时默认关注中", () => {
   const store = new Map<string, string>();
   const storage = {
     getItem: (key: string) => store.get(key) ?? null,

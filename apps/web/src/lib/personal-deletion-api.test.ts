@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PersonalDeletionApiError, personalDeletionErrorMessage, personalDeletionSubmissionErrorMessage, requestDeletionPreview, requestPersonalDeletion } from "./personal-deletion-api.ts";
 
-const keys = ["profile_versions", "role_versions", "preparation_drafts", "saved_resources",
+const keys = ["profile_versions", "role_versions", "role_progress", "interview_reviews", "preparation_drafts", "saved_resources",
   "role_requirement_decisions", "learning_results", "saved_resource_file_blobs",
   "job_postings", "job_discovery_runs", "active_job_discovery_runs",
   "preferences", "preparation_schedules", "tasks", "task_answers", "runs", "reports", "task_events",

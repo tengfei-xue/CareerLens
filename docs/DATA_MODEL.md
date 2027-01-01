@@ -1,16 +1,22 @@
 # 数据模型与一致性约束
 
+## 岗位进度与面试复盘
+
+迁移 `0118_role_progress` 新增 `role_progress` 和 `interview_reviews`。两张表按工作区和个人账号隔离，外键指向保存时的岗位版本。岗位归档期间禁止写入进度与复盘，恢复后可继续使用。进度更新、复盘编辑各自维护修订号，岗位原文沿用 `role_versions` 的不可变历史。
+
+个人数据导出、删除预览和删除事务覆盖两张表，先删除复盘和进度，再删除岗位版本。复盘笔记仅在复盘和个人数据导出中读取。
+
 ## F1 管理访问审计
 
-当前源码迁移 head 为 `0036_audit_upgrade_session`。`admin_access_events` 追加保存当前工作区的管理授权结果：操作、当时角色和时间，不保存用户内容、IP 或错误文本。应用只获指定列的 INSERT 和受 RLS 约束的 SELECT，不可更新、删除、指定 ID 或回填时间。有效 owner/admin 可查看本工作区记录，成员仅能在数据层读取自己的记录；管理查询接口仍要求管理员。此前的 0032/0033 描述保留历史范围。0035 将策略指纹规范为排序后的角色名称，避免恢复时角色 OID 变化造成误报；预期值从独立标准策略构建，升级不会认可既有策略漂移。0036 修复迁移连接的临时 schema 被误判为执行器持久 CREATE 权限的问题；仅排除当前连接自身的临时 schema，仍拒绝额外持久 schema 授权。管理 API 与审计界面已接入，完整运行与视觉验收另行记录。
+该阶段迁移 head 为 `0036_audit_upgrade_session`。`admin_access_events` 追加保存当前工作区的管理授权结果：操作、当时角色和时间，不保存用户内容、IP 或错误文本。应用只获指定列的 INSERT 和受 RLS 约束的 SELECT，不可更新、删除、指定 ID 或回填时间。有效 owner/admin 可查看本工作区记录，成员仅能在数据层读取自己的记录；管理查询接口仍要求管理员。此前的 0032/0033 描述保留历史范围。0035 将策略指纹规范为排序后的角色名称，避免恢复时角色 OID 变化造成误报；预期值从独立标准策略构建，升级不会认可既有策略漂移。0036 修复迁移连接的临时 schema 被误判为执行器持久 CREATE 权限的问题；仅排除当前连接自身的临时 schema，仍拒绝额外持久 schema 授权。管理 API 与审计界面已接入，完整运行与视觉验收另行记录。
 
 ## F1 个人偏好与资料收藏
 
-当前源码迁移head为`0032_user_preferences`。`saved_resources`保存owner/workspace隔离的收藏与笔记，移除保留墓碑且不改写来源引用；`user_preferences`保存默认Agent任务时长和显示时区，使用expected_revision防止覆盖。默认读取不新增记录；偏好不授权个人资料处理，也不修改已创建任务。具体接口与验证边界见[偏好记录](validation/F1-PREFERENCES.md)、[收藏记录](validation/F1-SAVED-RESOURCES.md)。以下早期head描述保留其历史范围。
+该阶段迁移 head 为 `0032_user_preferences`。`saved_resources`保存owner/workspace隔离的收藏与笔记，移除保留墓碑且不改写来源引用；`user_preferences`保存默认Agent任务时长和显示时区，使用expected_revision防止覆盖。默认读取不新增记录；偏好不授权个人资料处理，也不修改已创建任务。具体接口与验证边界见[偏好记录](validation/F1-PREFERENCES.md)、[收藏记录](validation/F1-SAVED-RESOURCES.md)。以下早期head描述保留其历史范围。
 
 ## 当前实现补充：S4-1 投递恢复
 
-当前源码迁移 head 为 `0029_role_archive`，应用 readiness 与权限/catalog
+该阶段迁移 head 为 `0029_role_archive`，应用 readiness 与权限/catalog
 fingerprint 同步检查该 head。下文 G1-C 等 head 记载保留各自历史时点。
 
 个人背景由 `profile_versions` 保存不可变修订；岗位由 `role_versions` 保存

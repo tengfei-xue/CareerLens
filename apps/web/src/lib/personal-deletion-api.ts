@@ -1,7 +1,7 @@
 import { API_CREDENTIALS, API_ORIGIN as ORIGIN } from "./api-credentials.ts";
 import { sessionFetch } from "./session-fetch.ts";
 const COUNT_KEYS = [
-  "profile_versions", "role_versions", "preparation_drafts", "saved_resources",
+  "profile_versions", "role_versions", "role_progress", "interview_reviews", "preparation_drafts", "saved_resources",
   "role_requirement_decisions", "learning_results", "saved_resource_file_blobs",
   "job_postings", "job_discovery_runs", "active_job_discovery_runs",
   "preferences", "preparation_schedules", "tasks", "task_answers", "runs", "reports", "task_events",

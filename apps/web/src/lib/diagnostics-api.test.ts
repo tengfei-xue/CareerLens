@@ -46,7 +46,7 @@ test("scope filters role labels, row identities, priority and snapshot together"
   const payload = {
     ...aggregate,
     roles: [
-      { ...aggregate.roles[0], requirements: [requirement] },
+      { ...aggregate.roles[0], role_revision: 7, requirements: [requirement] },
       { ...aggregate.roles[0], role_id: other, requirements: [requirement], score: 0, total: 1, hits: 0 },
     ],
     gaps: [{ ...aggregate.gaps[0], priority: "high", role_ids: [roleId, other], role_titles: ["甲", "乙"], row_keys: [roleId + ":1", other + ":1"] }],
@@ -57,6 +57,7 @@ test("scope filters role labels, row identities, priority and snapshot together"
       return Response.json(payload);
     };
     const results = await fetchDiagnosticsAggregate(undefined, true);
+    assert.equal(results.roles[0]?.role_revision, 7);
     const scoped = scopedAggregate(results, new Set([other]), {})!;
     assert.deepEqual(scoped.gaps[0]?.roleTitles, ["乙"]);
     assert.deepEqual(scoped.gaps[0]?.rowKeys, [other + ":1"]);

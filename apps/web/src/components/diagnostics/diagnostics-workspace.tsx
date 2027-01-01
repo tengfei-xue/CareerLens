@@ -25,6 +25,7 @@ import { BTN_GHOST, BTN_PRIMARY, SURFACE_CARD } from "../ui/saas-surface";
 import { fetchJobIntent, type JobIntentSuggestion } from "../../lib/roles-api";
 import { fetchSchedule, importDiagnosticGaps, removeScheduleItems, ScheduleApiError, type Schedule } from "../../lib/preparation-schedule-api";
 import { retryAfterSessionRace } from "../../lib/session-retry";
+import { boardColumns, fetchBoard } from "../../lib/role-progress-api";
 import { BOARD_COLUMNS, boardColumnOf, readBoard, type BoardColumn } from "../../lib/role-board-store";
 import {
   nextStepAdvice,
@@ -111,11 +112,12 @@ export default function DiagnosticsWorkspace() {
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    setBoard(readBoard());
     setLoadingComparisons(true);
     setComparisonError(null);
-    void retryAfterSessionRace(() => fetchDiagnosticsAggregate(signal, true)).then((value) => {
-      if (!signal.aborted) setAggregate(value);
+    void retryAfterSessionRace(() => Promise.all([fetchDiagnosticsAggregate(signal, true), fetchBoard(signal)])).then(([value, progress]) => {
+      if (signal.aborted) return;
+      setBoard(boardColumns(progress, readBoard()));
+      setAggregate(value);
     }).catch(() => {
       if (!signal.aborted) setComparisonError("岗位诊断暂时无法读取，请重试。");
     }).finally(() => { if (!signal.aborted) setLoadingComparisons(false); });
@@ -183,8 +185,8 @@ export default function DiagnosticsWorkspace() {
     setRerunning(true);
     setComparisonError(null);
     try {
-      const current = await fetchDiagnosticsAggregate(undefined, true);
-      const currentBoard = readBoard();
+      const [current, progress] = await Promise.all([fetchDiagnosticsAggregate(undefined, true), fetchBoard()]);
+      const currentBoard = boardColumns(progress, readBoard());
       setAggregate(current);
       setBoard(currentBoard);
       const records = buildDiagnostics(current, currentBoard);

@@ -74,7 +74,12 @@ def test_v2_preparation_reuses_reviewed_version(db, artifact, monkeypatch, disab
     def forbidden(*args, **kwargs):
         pytest.fail("Reviewed preparation must not refetch, republish, or use embeddings")
 
-    for name in ("acquire_markdown", "publish_bundle", "create_embedding_backend", "search_hybrid"):
+    for name in (
+        "acquire_markdown",
+        "publish_snapshot",
+        "create_embedding_backend",
+        "search_hybrid",
+    ):
         monkeypatch.setattr(workflow, name, forbidden)
     if disabled:
         outcome = workflow.execute_claimed_run(db.app, identity, lease)

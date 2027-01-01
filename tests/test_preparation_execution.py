@@ -451,7 +451,9 @@ def test_draft_catalog_is_owner_scoped_stable_frozen_and_limited(db):
     def summary(draft):
         return {
             "id": UUID(draft["id"]),
+            "role_id": UUID(draft["snapshot"]["role"]["id"]),
             "role_title": draft["snapshot"]["role"]["title"],
+            "role_company": draft["snapshot"]["role"]["company"],
             "created_at": draft["created_at"],
         }
 
@@ -1125,7 +1127,12 @@ def test_preparation_uses_frozen_publication_without_embedding_or_refetch(
     def forbidden(*_args, **_kwargs):
         pytest.fail("Frozen preparation must not invoke network acquisition or embedding")
 
-    for name in ("acquire_markdown", "publish_bundle", "create_embedding_backend", "search_hybrid"):
+    for name in (
+        "acquire_markdown",
+        "publish_snapshot",
+        "create_embedding_backend",
+        "search_hybrid",
+    ):
         monkeypatch.setattr("cr_core.research.workflow." + name, forbidden)
     from cr_core.research.graph import build_research_graph
     from cr_core.research.workflow import checkpoint_for

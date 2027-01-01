@@ -220,7 +220,7 @@ export default function DiagnosticSessionPage() {
   const resultActions = result ? <>
     {/* 这次分析是从哪个已保存岗位发起的，去准备时直接带上，用户不必再选一次岗位。 */}
     <Button asChild><Link href={preparationHref(diagnosticRoleId)}>按这份分析开始准备</Link></Button>
-    <Button variant="secondary" asChild><Link href="/memory">补充我的经历</Link></Button>
+    <Button variant="secondary" asChild><Link href={{ pathname: "/profile", query: { tab: "memory", returnTo: `/diagnostics/${encodeURIComponent(id)}` } }}>补充我的经历</Link></Button>
   </> : null;
   const facts = new Map((result?.snapshot.request.facts ?? []).map(f => [f.fact_id, f]));
   const evidence = new Map((result?.personal_evidence ?? []).map(e => [e.evidence_id, e.fact_id]));

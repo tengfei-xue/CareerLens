@@ -20,6 +20,7 @@ import { ErrorNotice, Skeleton } from "../../components/ui/states";
 import { useConfirm } from "../../components/ui/use-confirm";
 import { Button } from "../../components/ui/shadcn";
 import { BTN_GHOST, BTN_PRIMARY, ICON, SURFACE_CARD, TAB_LIST, tabItemClass } from "../../components/ui/saas-surface";
+import MemoryManager from "../../components/profile/memory-manager";
 import EntryDrawer from "../../components/profile/entry-drawer";
 import BasicsDrawer from "../../components/profile/basics-drawer";
 import ResumeImportDrawer from "../../components/profile/resume-import-drawer";
@@ -166,6 +167,11 @@ export default function ProfilePage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const query = use(searchParams);
+  if (query.tab === "memory") return <MemoryManager returnTo={safeReturnPath(query.returnTo)} />;
+  return <ProfileWorkspace query={query} />;
+}
+
+function ProfileWorkspace({ query }: { query: Record<string, string | string[] | undefined> }) {
   const preparationRole = typeof query.preparationRole === "string" ? normalizeTaskId(query.preparationRole) : null;
   const draftId = typeof query.preparationDraft === "string" ? normalizeTaskId(query.preparationDraft) : null;
   const comparisonRole = typeof query.comparisonRole === "string" ? normalizeTaskId(query.comparisonRole) : null;
@@ -344,6 +350,10 @@ export default function ProfilePage({ searchParams }: {
               {returnLabel}
             </Link>
           ) : null}
+          <button type="button" className={`${BTN_GHOST} h-8 px-3 text-[12.5px]`} disabled={saving || !!dirty}
+            onClick={() => router.push("/profile?tab=memory")}>
+            我的经历
+          </button>
           <button
             type="button"
             disabled={!draft || loading || saving || !!dirty}

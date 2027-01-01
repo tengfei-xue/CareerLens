@@ -69,7 +69,7 @@ export default function PreparationPlanReview({
   const supplementalAnswerCount = answerRound?.answers.length ??
     answerBatches?.reduce((total, batch) => total + batch.answers.length, 0) ?? 0;
   const consentKey = `${plan.snapshot.plan.revision}:${plan.digest}`;
-  const editHref = `/research/new?roleId=${encodeURIComponent(binding.role_id)}&new=1`;
+  const editHref = `/research/new?roleId=${encodeURIComponent(binding.role_id)}&draftId=${encodeURIComponent(binding.draft_id)}`;
   const selectedNames = binding.deliverables.map((id) => PREPARATION_OUTPUTS.find((item) => item.id === id)!.title);
   const memory = draft?.snapshot.memory_selection ?? [];
   const hideBackground = draft?.snapshot.privacy?.use_personal_background === false;

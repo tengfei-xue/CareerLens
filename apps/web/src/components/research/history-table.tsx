@@ -108,7 +108,7 @@ function draftRow(draft: PreparationDraftSummary): Row {
     taskId: null,
     draftId: draft.id,
     title: draft.role_title,
-    company: null,
+    company: draft.role_company?.trim() || null,
     status: "draft",
     group: "draft",
     time: draft.created_at,

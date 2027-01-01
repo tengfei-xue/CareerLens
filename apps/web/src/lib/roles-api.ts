@@ -380,6 +380,8 @@ export type PreparationPlanReceipt = {
 
 export type PreparationDraftSummary = {
   id: string;
+  role_id?: string;
+  role_company?: string | null;
   role_title: string;
   created_at: string;
 };
@@ -445,6 +447,32 @@ function validRequirementDetails(requirements: unknown[], roleDescription?: stri
     });
   });
 }
+function followupLines(snapshot: Record<string, unknown>, lineCount: number): Set<number> {
+  const { followup_task_id: task, followup_answers: answers, followup_questions: questions } = snapshot;
+  const lines = new Set<number>();
+  if (task === undefined && answers === undefined && questions === undefined) return lines;
+  const invalid = () => new Error("准备草案的经历补充与原问题不一致");
+  // Older private drafts can display explicit answers without a source task.
+  // matchingFollowups never copies those unbound answers into a new submission.
+  const historical = task === undefined && questions === undefined &&
+    snapshot.schema_version === "interview-preparation-plan-v2" && snapshot.privacy !== undefined &&
+    record(snapshot.privacy).use_personal_background === false;
+  if ((!historical && (typeof task !== "string" || !UUID.test(task))) || !Array.isArray(answers) ||
+      answers.length < 1 || answers.length > 2 ||
+      (questions !== undefined && (!Array.isArray(questions) || questions.length !== answers.length))) throw invalid();
+  for (const [index, raw] of answers.entries()) {
+    const { line, answer } = record(raw);
+    if (!revision(line) || line > lineCount || lines.has(line) || typeof answer !== "string" ||
+        !answer.trim() || [...answer].length > 400) throw invalid();
+    if (Array.isArray(questions)) {
+      const question = record(questions[index]);
+      if (question.line !== line || typeof question.prompt !== "string" || !question.prompt.trim()) throw invalid();
+    }
+    lines.add(line);
+  }
+  return lines;
+}
+
 function preparationPlan(value: unknown): PreparationPlanReceipt {
   const data = record(value);
   const snapshot = record(data.snapshot);
@@ -474,15 +502,7 @@ function preparationPlan(value: unknown): PreparationPlanReceipt {
     throw new Error("面试准备草案回执格式无法识别");
   }
   const hideBackground = snapshot.privacy?.use_personal_background === false;
-  const answered = new Set<number>();
-  if (hideBackground && Array.isArray(snapshot.followup_answers)) {
-    for (const raw of snapshot.followup_answers) {
-      const answer = record(raw);
-      if (typeof answer.line === "number" && typeof answer.answer === "string" && answer.answer.trim()) {
-        answered.add(answer.line);
-      }
-    }
-  }
+  const answered = followupLines(snapshot, snapshot.preparation_focus.length);
   snapshot.preparation_focus.forEach((raw, index) => {
     const item = record(raw);
     // Earlier private drafts cleared the links but retained their old match status.
@@ -571,12 +591,18 @@ export async function fetchPreparationDrafts(): Promise<PreparationDraftSummary[
   return items.map((value) => {
     const data = record(value);
     if (typeof data.id !== "string" || !UUID.test(data.id) || ids.has(data.id) ||
+        (data.role_id !== undefined && (typeof data.role_id !== "string" || !UUID.test(data.role_id))) ||
+        (data.role_company != null && typeof data.role_company !== "string") ||
         typeof data.role_title !== "string" || !data.role_title.trim() || data.role_title.length > 120 ||
         typeof data.created_at !== "string" || !Number.isFinite(Date.parse(data.created_at))) {
       throw new Error("准备草案列表格式无法识别");
     }
     ids.add(data.id);
-    return { id: data.id, role_title: data.role_title, created_at: data.created_at };
+    return {
+      id: data.id, role_title: data.role_title, created_at: data.created_at,
+      ...(data.role_id ? { role_id: data.role_id } : {}),
+      ...(data.role_company !== undefined ? { role_company: data.role_company } : {}),
+    };
   });
 }
 
@@ -585,7 +611,7 @@ export async function fetchPreparationDrafts(): Promise<PreparationDraftSummary[
 export function latestDraftsByRole(drafts: PreparationDraftSummary[]): PreparationDraftGroup[] {
   const groups = new Map<string, PreparationDraftGroup>();
   for (const draft of drafts) {
-    const key = draft.role_title.trim();
+    const key = draft.role_id ?? draft.role_title.trim();
     const existing = groups.get(key);
     if (existing) existing.count += 1;
     else groups.set(key, { ...draft, count: 1 });
@@ -631,7 +657,7 @@ export async function fetchRolePreparationContext(id: string): Promise<RolePrepa
   }
   const savedRole = role(data.role);
   const comparison = record(data.comparison);
-  if (comparison.role_id !== savedRole.id || comparison.role_revision !== savedRole.revision ||
+  if (savedRole.id !== id || comparison.role_id !== savedRole.id || comparison.role_revision !== savedRole.revision ||
       comparison.profile_revision !== profile.revision ||
       comparison.role_sha256 !== savedRole.content_sha256 ||
       comparison.profile_sha256 !== profile.content_sha256 ||

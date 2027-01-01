@@ -72,10 +72,27 @@ export function memoryDraftSaveHint(
   return same ? "还没有改动，改完再保存。" : "";
 }
 
+export function memoryState(fact: Pick<MemoryFact, "status" | "expires_at">, now = Date.now()) {
+  if (fact.status === "invalidated") return "已失效";
+  if (fact.expires_at && Date.parse(fact.expires_at) <= now) return "已过期";
+  return "有效";
+}
+
+export function memoryContentError(content: MemoryContent, now = Date.now()): string {
+  if (!content.statement.trim() || [...content.statement].length > 500) return "请填写 1–500 字的经历。";
+  if (content.excerpt !== null && (!content.excerpt.includes(content.statement) || [...content.excerpt].length > 1000)) {
+    return "原文片段须包含完整经历，最多 1000 字。";
+  }
+  if (content.expires_at && !(Date.parse(content.expires_at) > now)) return "请选择将来的有效期，或清空日期。";
+  return "";
+}
+
 export class MemoryApiError extends Error {
   readonly status: number;
-  constructor(status: number) {
-    super(status === 409 ? "资料已变化，请刷新后重新操作。" :
+  constructor(status: number, code?: string) {
+    super(code === "MEMORY_DUPLICATE_OR_CONFLICT" ? "已有相同经历，请在列表中查看或修改。" :
+      code === "MEMORY_REUSE_DISABLED" ? "请先在我的经历中开启复用。" :
+      status === 409 ? "资料已变化，请刷新后重新操作。" :
       status === 422 ? "请检查经历内容、原文片段和确认选项。" :
         "经历与建议暂不可用。你仍可以在个人背景中补充经历。");
     this.status = status;
@@ -97,8 +114,8 @@ function provenanceKind(value: unknown): value is MemoryProvenanceKind {
 }
 function profile(value: unknown): ProfileFact {
   const row = object(value);
-  if (typeof row.statement !== "string" || !row.statement.trim() || row.statement.length > 500 ||
-      !(row.excerpt === null || (typeof row.excerpt === "string" && row.excerpt.length <= 1000 && row.excerpt.includes(row.statement))) ||
+  if (typeof row.statement !== "string" || !row.statement.trim() || [...row.statement].length > 500 ||
+      !(row.excerpt === null || (typeof row.excerpt === "string" && [...row.excerpt].length <= 1000 && row.excerpt.includes(row.statement))) ||
       !(row.evidence_status === "self_reported" || row.evidence_status === "insufficient")) {
     throw new Error("Invalid Memory response");
   }
@@ -128,7 +145,10 @@ async function send(path: string, body?: unknown, resource = "/facts", method = 
     cache: "no-store", credentials: API_CREDENTIALS,
     ...(body === undefined ? {} : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   });
-  if (!response.ok) throw new MemoryApiError(response.status);
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new MemoryApiError(response.status, body?.error?.code);
+  }
   return response;
 }
 async function request(path: string, body?: unknown, resource = "/facts"): Promise<unknown> {
@@ -203,14 +223,29 @@ export async function fetchMemory(page = 0): Promise<{ facts: MemoryFact[]; page
   if (!Array.isArray(row.facts) || row.facts.length > 20 || row.page !== page) throw new Error("Invalid Memory response");
   return { facts: row.facts.map(fact), page };
 }
+function memoryReceipt(value: unknown, id: string, revision: number, content?: MemoryContent): MemoryFact {
+  const saved = fact(value);
+  if (saved.id !== id || saved.revision !== revision || saved.status !== (content ? "active" : "invalidated")) {
+    throw new Error("Invalid Memory response");
+  }
+  if (content && (saved.statement !== content.statement.trim() || saved.excerpt !== (content.excerpt?.trim() ?? null) ||
+      saved.evidence_status !== content.evidence_status || (saved.expires_at === null) !== (content.expires_at === null) ||
+      (saved.expires_at && content.expires_at && Date.parse(saved.expires_at) !== Date.parse(content.expires_at)))) {
+    throw new Error("Invalid Memory response");
+  }
+  return saved;
+}
+
 export async function saveMemory(id: string, content: MemoryContent): Promise<MemoryFact> {
-  return fact(await request("", { id, ...content }));
+  return memoryReceipt(await request("", { id, ...content }), id, 1, content);
 }
 export async function correctMemory(reference: MemoryReference, content: MemoryContent): Promise<MemoryFact> {
-  return fact(await request("/" + encodeURIComponent(reference.id) + "/correction", { expected_revision: reference.revision, ...content }));
+  const result = await request("/" + encodeURIComponent(reference.id) + "/correction", { expected_revision: reference.revision, ...content });
+  return memoryReceipt(result, reference.id, reference.revision + 1, content);
 }
 export async function invalidateMemory(reference: MemoryReference): Promise<MemoryFact> {
-  return fact(await request("/" + encodeURIComponent(reference.id) + "/invalidation", { expected_revision: reference.revision }));
+  const result = await request("/" + encodeURIComponent(reference.id) + "/invalidation", { expected_revision: reference.revision });
+  return memoryReceipt(result, reference.id, reference.revision + 1);
 }
 export async function deleteMemory(reference: MemoryReference): Promise<void> {
   const row = object(await request("/" + encodeURIComponent(reference.id) + "/deletion", { expected_revision: reference.revision }));
@@ -224,7 +259,7 @@ export async function selectMemory(references: MemoryReference[]): Promise<Profi
   const row = object(await request("/selection", { facts: references }));
   if (!Array.isArray(row.profile) || row.profile.length !== references.length) throw new Error("Invalid Memory response");
   const copied = row.profile.map(profile);
-  if (copied.reduce((sum, item) => sum + item.statement.length, 0) > 2000 ||
-      copied.reduce((sum, item) => sum + item.statement.length + (item.excerpt?.length ?? 0), 0) > 6000) throw new Error("Invalid Memory response");
+  if (copied.reduce((sum, item) => sum + [...item.statement].length, 0) > 2000 ||
+      copied.reduce((sum, item) => sum + [...item.statement].length + [...(item.excerpt ?? "")].length, 0) > 6000) throw new Error("Invalid Memory response");
   return copied;
 }

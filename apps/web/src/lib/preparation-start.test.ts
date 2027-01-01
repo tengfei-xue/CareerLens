@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { draftDateLabel, filterPreparationRoles, presetSettings } from "./preparation-start.ts";
+import { draftDateLabel, filterPreparationRoles, matchingPreset, presetSettings } from "./preparation-start.ts";
 
 test("preparation presets only select capabilities exposed by the existing API", () => {
   assert.deepEqual(presetSettings("all"), {
@@ -20,4 +20,10 @@ test("role filtering searches company and title without changing the source list
 
 test("draft time uses one deterministic format", () => {
   assert.match(draftDateLabel("2026-12-19T10:10:00Z"), /^2026-12-19 18:10$/);
+});
+
+test("preset selection follows saved duration and outputs, including older custom drafts", () => {
+  for (const id of ["all", "deep", "sprint"] as const) assert.equal(matchingPreset(presetSettings(id)), id);
+  assert.equal(matchingPreset({ ...presetSettings("deep"), timeBudgetSeconds: 1800 }), null);
+  assert.equal(matchingPreset({ ...presetSettings("sprint"), deliverables: ["interview_checklist", "gap_report"] }), "sprint");
 });

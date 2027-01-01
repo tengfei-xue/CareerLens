@@ -585,6 +585,7 @@ def test_interview_preparation_draft_catalog_uses_server_identity_and_returns_su
 
     identity = WorkspaceContext(UUID(int=1), UUID(int=2))
     draft_id = uuid4()
+    role_id = uuid4()
     created_at = "2026-11-25T08:00:00+00:00"
     calls = []
 
@@ -593,6 +594,8 @@ def test_interview_preparation_draft_catalog_uses_server_identity_and_returns_su
         return [
             {
                 "id": draft_id,
+                "role_id": role_id,
+                "role_company": "示例公司",
                 "role_title": "LangGraph 应用工程师",
                 "created_at": created_at,
                 "owner_id": str(uuid4()),
@@ -610,6 +613,8 @@ def test_interview_preparation_draft_catalog_uses_server_identity_and_returns_su
     assert response.json() == [
         {
             "id": str(draft_id),
+            "role_id": str(role_id),
+            "role_company": "示例公司",
             "role_title": "LangGraph 应用工程师",
             "created_at": created_at,
         }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fetchMemory, saveMemory, correctMemory, invalidateMemory, deleteMemory, selectMemory, fetchMemorySuggestions, acceptMemorySuggestion, dismissMemorySuggestion, fetchMemoryReuse, saveMemoryReuse, memoryDraftSaveHint, memoryStatement, MemoryApiError } from "./memory-api.ts";
+import { fetchMemory, saveMemory, correctMemory, invalidateMemory, deleteMemory, selectMemory, fetchMemorySuggestions, acceptMemorySuggestion, dismissMemorySuggestion, fetchMemoryReuse, saveMemoryReuse, memoryContentError, memoryDraftSaveHint, memoryState, memoryStatement, MemoryApiError } from "./memory-api.ts";
 
 const id = "11111111-1111-4111-8111-111111111111";
 const now = "2026-11-09T08:00:00Z";
@@ -112,7 +112,13 @@ test("task suggestions are opt-in and can be reviewed without a profile", async 
 test("Memory writes retain caller IDs/revisions, omit identity and use bounded uncached requests", async () => {
   const calls: Array<{ url: string; init?: RequestInit }> = [];
   const response = { ...saved, last_used_at: undefined, last_used_task_id: undefined };
-  globalThis.fetch = async (url, init) => { calls.push({ url: String(url), init }); return Response.json(response); };
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), init });
+    const path = String(url);
+    if (path.endsWith("/correction")) return Response.json({ ...response, revision: 2 });
+    if (path.endsWith("/invalidation")) return Response.json({ ...response, revision: 2, status: "invalidated" });
+    return Response.json(response);
+  };
   try {
     assert.equal((await saveMemory(id, content)).last_used_at, null);
     await saveMemory(id, content);
@@ -177,5 +183,29 @@ test("Memory unavailable and stale errors stay failures with manual input guidan
     }
     globalThis.fetch = async () => { throw new Error("network failure"); };
     await assert.rejects(fetchMemory(), /network failure/);
+  } finally { globalThis.fetch = original; }
+});
+
+test("experience status distinguishes an expired item, an invalidation and a future expiry", () => {
+  const at = Date.parse(now);
+  assert.equal(memoryState({ status: "active", expires_at: now }, at), "已过期");
+  assert.equal(memoryState({ status: "invalidated", expires_at: now }, at), "已失效");
+  assert.equal(memoryState({ status: "active", expires_at: now }, at - 1), "有效");
+  assert.match(memoryContentError({ ...content, expires_at: now }, at), /将来/);
+  assert.match(memoryContentError({ ...content, excerpt: "复述" }), /原文/);
+  assert.equal(memoryContentError({ ...content, statement: "🚀".repeat(500) }), "");
+  assert.match(memoryContentError({ ...content, statement: "字".repeat(501) }), /500/);
+});
+
+test("experience writes confirm the exact identifier, next revision, content and requested status", async () => {
+  try {
+    globalThis.fetch = async () => Response.json(saved);
+    await assert.rejects(correctMemory({ id, revision: 1 }, content), /Invalid Memory response/);
+    await assert.rejects(saveMemory("22222222-2222-4222-8222-222222222222", content), /Invalid Memory response/);
+    await assert.rejects(saveMemory(id, { ...content, statement: "其他内容" }), /Invalid Memory response/);
+    globalThis.fetch = async () => Response.json({ ...saved, revision: 2 });
+    await assert.rejects(invalidateMemory({ id, revision: 1 }), /Invalid Memory response/);
+    globalThis.fetch = async () => Response.json({ error: { code: "MEMORY_DUPLICATE_OR_CONFLICT" } }, { status: 409 });
+    await assert.rejects(saveMemory(id, content), /相同经历/);
   } finally { globalThis.fetch = original; }
 });

@@ -442,6 +442,8 @@ test("role preparation context requires role, profile, and comparison to share r
     const result = await fetchRolePreparationContext(role.id);
     assert.equal(result.profile.revision, result.comparison.profile_revision);
     assert.equal(result.role.revision, result.comparison.role_revision);
+    globalThis.fetch = async () => Response.json(context);
+    await assert.rejects(fetchRolePreparationContext("00000000-0000-4000-8000-000000000090"), /版本不一致/);
     globalThis.fetch = async () => Response.json({
       ...context, comparison: { ...context.comparison, profile_revision: 3 },
     });
@@ -718,5 +720,50 @@ test("saving a self-report transmits the exact comparison binding and rejects a 
       saveRoleRequirementDecision({ role, profile }, decision, requestId, "has_experience", "调优过查询"),
       /岗位自述/,
     );
+  } finally { globalThis.fetch = original; }
+});
+
+test("draft history distinguishes the same job title at different employers", async () => {
+  const original = globalThis.fetch;
+  const drafts = ["甲公司", "乙公司"].map((company, index) => ({
+    id: `00000000-0000-4000-8000-00000000001${index}`, role_id: `00000000-0000-4000-8000-00000000002${index}`,
+    role_company: company, role_title: "后端工程师", created_at: "2026-12-09T22:52:09Z",
+  }));
+  try {
+    globalThis.fetch = async () => Response.json(drafts);
+    assert.deepEqual(latestDraftsByRole(await fetchPreparationDrafts()), drafts.map((draft) => ({ ...draft, count: 1 })));
+    globalThis.fetch = async () => Response.json([{ ...drafts[0], role_id: "bad" }]);
+    await assert.rejects(fetchPreparationDrafts(), /准备草案/);
+  } finally { globalThis.fetch = original; }
+});
+
+test("follow-up receipts bind unique answers to actual requirement lines and their questions", async () => {
+  const original = globalThis.fetch;
+  const id = "00000000-0000-4000-8000-000000000005";
+  const answer = { line: 1, answer: "曾做过这个项目" };
+  const snapshot = {
+    schema_version: "interview-preparation-plan-v1",
+    role: { id: role.id, revision: 2, sha256: role.content_sha256, title: role.title, company: role.company, description: role.description },
+    profile: { version_id: "00000000-0000-4000-8000-000000000004", revision: 4, sha256: "c".repeat(64) },
+    preparation_focus: [{ line: 1, role_requirement: "编程", status: "not_mentioned", related_background: [], self_report_status: "has_experience" }],
+    deliverables: ["interview_checklist"], time_budget_seconds: 600,
+    followup_task_id: "00000000-0000-4000-8000-000000000003", followup_answers: [answer],
+    followup_questions: [{ line: 1, prompt: "举例说明" }],
+    generation: { kind: "deterministic_saved_text_comparison", external_processing: false, interpretation: "not_mentioned_means_unknown" },
+  };
+  const serve = (patch: object) => {
+    globalThis.fetch = async () => Response.json({ id, created_at: "2026-11-16T00:00:00Z", snapshot: { ...snapshot, ...patch }, digest: "d".repeat(64) });
+  };
+  try {
+    serve({});
+    assert.deepEqual((await fetchPreparationPlan(id)).snapshot.followup_answers, [answer]);
+    for (const patch of [
+      { followup_task_id: undefined }, { followup_answers: [] }, { followup_answers: [answer, answer], followup_questions: undefined },
+      { followup_answers: [{ line: 2, answer: "越界" }] }, { followup_answers: [{ line: 1, answer: "长".repeat(401) }] },
+      { followup_questions: [{ line: 2, prompt: "错误要求" }] },
+    ]) {
+      serve(patch);
+      await assert.rejects(fetchPreparationPlan(id), /经历补充/);
+    }
   } finally { globalThis.fetch = original; }
 });

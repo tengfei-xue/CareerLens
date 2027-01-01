@@ -19,6 +19,15 @@ export function presetSettings(preset: PreparationPreset): {
   return { deliverables: ALL_OUTPUTS, timeBudgetSeconds: 1200 };
 }
 
+export function matchingPreset(settings: ReturnType<typeof presetSettings>): PreparationPreset | null {
+  return PREPARATION_PRESETS.find(({ id }) => {
+    const preset = presetSettings(id);
+    return settings.timeBudgetSeconds === preset.timeBudgetSeconds &&
+      settings.deliverables.length === preset.deliverables.length &&
+      preset.deliverables.every((item) => settings.deliverables.includes(item));
+  })?.id ?? null;
+}
+
 export function filterPreparationRoles<T extends { title: string; company: string | null }>(
   roles: readonly T[], query: string,
 ): T[] {

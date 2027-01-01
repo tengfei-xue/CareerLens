@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { fetchMemory, fetchMemoryReuse, saveMemoryReuse, type MemoryFact, type MemoryReference } from "../../lib/memory-api";
+import { fetchMemory, fetchMemoryReuse, memoryState, saveMemoryReuse, type MemoryFact, type MemoryReference } from "../../lib/memory-api";
 import { memoryPagination } from "../../lib/memory-pagination";
 
 const LINK_ACTION = "border-0 bg-none px-0 py-1 min-h-0 text-action-text text-12 font-semibold cursor-pointer hover:text-action-hover hover:underline hover:underline-offset-3 disabled:opacity-52 max-md:min-h-(--touch-min) max-md:inline-flex max-md:items-center";
@@ -18,6 +18,8 @@ export default function PreparationMemory({ value, disabled, onChange }: {
   const [enableError, setEnableError] = useState(false);
   const [facts, setFacts] = useState<MemoryFact[]>([]);
   const [page, setPage] = useState(0);
+  const pages = memoryPagination(page, facts.length);
+  const pending = state === "loading" || state === "enabling";
 
   async function load(next: number) {
     setState("loading");
@@ -33,9 +35,6 @@ export default function PreparationMemory({ value, disabled, onChange }: {
     }
   }
 
-  /* 自动带入默认关闭。原来这里只给一个跳去「我的经历」的链接，用户要离开
-     当前页、打开开关、再回来重新填一遍才能选经历；开关就放在这个面板里，
-     打开后直接读出经历列表。 */
   async function enable() {
     setState("enabling");
     setEnableError(false);
@@ -56,29 +55,29 @@ export default function PreparationMemory({ value, disabled, onChange }: {
         {value.length > 0 ? <span className="text-12 text-ink-muted" role="status">已选 {value.length} 条</span> : null}
         {value.length > 0 ? <button type="button" className={LINK_ACTION} disabled={disabled} onClick={() => onChange([])}>清除</button> : null}
         <button type="button" className={LINK_ACTION} aria-expanded={open} aria-controls="preparation-memory-picker"
-          disabled={disabled} onClick={() => { setOpen(!open); if (!open) void load(0); }}>
+          disabled={disabled || pending} onClick={() => { setOpen(!open); if (!open) void load(0); }}>
           {open ? "收起" : "选择经历"}
         </button>
       </div>
     </div>
-    <p className="m-0 mt-1 text-12 leading-[1.55] text-ink-muted">可选。最多勾选 5 条已保存的经历，本次准备会一并参考。</p>
+    {open && state === "ready" ? <p className={FIELD_HINT}>最多选择 5 条经历。</p> : null}
     <div id="preparation-memory-picker" hidden={!open}>
       {state === "loading" ? <p className={FIELD_HINT} role="status">正在读取我的经历…</p> : null}
-      {state === "enabling" ? <p className={FIELD_HINT} role="status">正在开启自动带入…</p> : null}
+      {state === "enabling" ? <p className={FIELD_HINT} role="status">正在开启经历复用…</p> : null}
       {state === "disabled" ? <div className="mt-2">
-        <p className={FIELD_HINT}>自动带入已关闭，开启后才能在这里选择要带上的经历。</p>
+        <p className={FIELD_HINT}>开启经历复用后，可为本次准备选择最多 5 条经历。</p>
         <button type="button" className={LINK_ACTION} disabled={disabled} onClick={() => void enable()}>开启并显示经历</button>
         {enableError ? <p className={FIELD_HINT} role="alert">暂时无法开启，请重试。</p> : null}
       </div> : null}
-      {state === "error" ? <p className={FIELD_HINT} role="alert">暂时无法读取我的经历。 <button type="button" className={LINK_ACTION} onClick={() => void load(page)}>重新读取</button></p> : null}
+      {state === "error" ? <p className={FIELD_HINT} role="alert">暂时无法读取我的经历。 <button type="button" className={LINK_ACTION} disabled={disabled} onClick={() => void load(page)}>重新读取</button></p> : null}
       {state === "ready" ? <div className="mt-3 pt-3 border-t border-line-quiet">
-        {!facts.length ? <p className={FIELD_HINT}>这一页没有经历记录。</p> : null}
+        {!facts.length ? <p className={FIELD_HINT}>这一页没有经历记录。<a href="/profile?tab=memory" target="_blank" rel="noreferrer" className={LINK_ACTION}>在新窗口添加经历</a></p> : null}
         {facts.map((fact) => {
           const checked = value.some((item) => item.id === fact.id && item.revision === fact.revision);
           /* 「求职方向」是从个人背景整理出来的求职意向，不是一段经历：
              它和经历混在同一列、外观又完全相同时，用户分不清自己选的到底是什么。 */
           const isTarget = fact.provenance_kind === "profile_target";
-          const available = fact.status === "active" && (!fact.expires_at || Date.parse(fact.expires_at) > Date.now());
+          const available = memoryState(fact) === "有效";
           const replace = value.some((item) => item.id === fact.id);
           return <label className={PICK_ITEM + (available && !isTarget ? "" : " cursor-not-allowed opacity-60")} key={fact.id}>
             <input type="checkbox" checked={checked} disabled={disabled || isTarget || !checked && (!available || !replace && value.length >= 5)}
@@ -91,11 +90,11 @@ export default function PreparationMemory({ value, disabled, onChange }: {
                 : !available ? <span className="block mt-1 text-ink-muted text-12">已失效或过期</span> : null}</span>
           </label>;
         })}
-        {memoryPagination(page, facts.length).hidden ? null : <div className="flex items-center gap-3 flex-wrap mt-3 pt-3 border-t border-line-quiet">
+        {pages.hidden ? null : <div className="flex items-center gap-3 flex-wrap mt-3 pt-3 border-t border-line-quiet">
           <span className="text-12 text-ink-muted">第 {page + 1} 页</span>
           <span className="inline-flex gap-2">
-            {memoryPagination(page, facts.length).hasPrev ? <button className={LINK_ACTION} type="button" disabled={disabled} onClick={() => void load(page - 1)}>上一页</button> : null}
-            {memoryPagination(page, facts.length).hasNext ? <button className={LINK_ACTION} type="button" disabled={disabled} onClick={() => void load(page + 1)}>下一页</button> : null}
+            {pages.hasPrev ? <button className={LINK_ACTION} type="button" disabled={disabled} onClick={() => void load(page - 1)}>上一页</button> : null}
+            {pages.hasNext ? <button className={LINK_ACTION} type="button" disabled={disabled} onClick={() => void load(page + 1)}>下一页</button> : null}
           </span>
         </div>}
       </div> : null}

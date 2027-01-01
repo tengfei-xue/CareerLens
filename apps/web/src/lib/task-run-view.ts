@@ -45,11 +45,14 @@ export function backgroundIsStale(
   context: RolePreparationContext | null,
 ): boolean {
   if (!draft || !context) return false;
-  return draft.snapshot.role.revision !== context.role.revision ||
+  const decisionsChanged = draft.snapshot.decisions_sha256 === undefined
+    ? context.decisions?.some((item) => item.is_current) === true
+    : draft.snapshot.decisions_sha256 !== context.decisions_sha256;
+  return draft.snapshot.role.id !== context.role.id || draft.snapshot.role.revision !== context.role.revision ||
     draft.snapshot.role.sha256 !== context.role.content_sha256 ||
     draft.snapshot.profile.revision !== context.profile.revision ||
     draft.snapshot.profile.sha256 !== context.profile.content_sha256 ||
-    draft.snapshot.decisions_sha256 !== context.decisions_sha256;
+    decisionsChanged;
 }
 
 export type MilestoneState = "done" | "active" | "paused" | "failed" | "todo";

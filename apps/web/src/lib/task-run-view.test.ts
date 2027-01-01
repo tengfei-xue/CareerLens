@@ -96,3 +96,15 @@ test("task route shows the actual recovery step and actionable retrieval failure
   assert.match(taskExplanation({ ...status("failed"), error_code: "object_read_unavailable" }).detail, /存储服务/);
   assert.match(taskExplanation({ ...status("failed"), retry_available: true }).detail, /新的运行/);
 });
+
+test("legacy drafts without a decision digest rebase only when there are current self-reports", () => {
+  const sha = "a".repeat(64);
+  const role = { id: "role-a", revision: 1, sha256: sha };
+  const draft = { snapshot: { role, profile: { revision: 1, sha256: sha } } } as NonNullable<Parameters<typeof backgroundIsStale>[0]>;
+  const context = { role: { ...role, content_sha256: sha }, profile: { revision: 1, content_sha256: sha },
+    decisions: [{ is_current: false }], decisions_sha256: sha } as unknown as NonNullable<Parameters<typeof backgroundIsStale>[1]>;
+  assert.equal(backgroundIsStale(draft, context), false);
+  assert.equal(backgroundIsStale(draft, { ...context, role: { ...context.role, id: "role-b" } }), true);
+  context.decisions![0]!.is_current = true;
+  assert.equal(backgroundIsStale(draft, context), true);
+});

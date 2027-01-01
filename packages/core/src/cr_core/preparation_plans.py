@@ -247,7 +247,9 @@ def get_preparation_plan(engine, identity: WorkspaceContext, plan_id: UUID) -> d
 class PreparationDraftSummary(BaseModel):
     model_config = ConfigDict(strict=True)
     id: UUID
+    role_id: UUID
     role_title: str = Field(min_length=1, max_length=120)
+    role_company: str | None = Field(max_length=120)
     created_at: str
 
 
@@ -257,7 +259,7 @@ def list_preparation_drafts(engine, identity: WorkspaceContext) -> list[dict]:
         rows = (
             session.execute(
                 text("""
-                SELECT p.id,p.created_at,p.snapshot_json,p.snapshot_sha256
+                SELECT p.id,p.role_id,p.created_at,p.snapshot_json,p.snapshot_sha256
                 FROM interview_preparation_plans p
                 WHERE p.workspace_id=:workspace AND p.owner_id=:actor
                   AND NOT EXISTS (
@@ -284,13 +286,17 @@ def list_preparation_drafts(engine, identity: WorkspaceContext) -> list[dict]:
             snapshot = dict(row["snapshot_json"])
             _view(row, snapshot)
             role = snapshot.get("role")
-            title = role.get("title") if isinstance(role, dict) else None
+            if not isinstance(role, dict) or role.get("id") != str(row["role_id"]):
+                raise PreparationPlanError("preparation_snapshot_corrupt")
+            title = role.get("title")
             if not isinstance(title, str) or not title.strip() or len(title) > 120:
                 raise PreparationPlanError("preparation_snapshot_corrupt")
             summaries.append(
                 PreparationDraftSummary(
                     id=row["id"],
+                    role_id=row["role_id"],
                     role_title=title,
+                    role_company=role.get("company"),
                     created_at=row["created_at"].isoformat(),
                 ).model_dump()
             )

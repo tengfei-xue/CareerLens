@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { assertPreparationDraft, clearSetupDraft, confirmationStillUnknown, PREPARATION_SETUP_KEY, readSetupDraft, resolvePreparationRequest, saveSetupDraft, updatePendingSetupDuration, type SetupDraft } from "./preparation-setup.ts";
+import { assertPreparationDraft, clearSetupDraft, confirmationStillUnknown, PREPARATION_SETUP_KEY, matchingFollowups, preparationFields, preparationInput, readSetupDraft, resolvePreparationRequest, submitPreparationDraft, saveSetupDraft, updatePendingSetupDuration, type SetupDraft } from "./preparation-setup.ts";
 import { clearLocalData } from "./privacy-storage.ts";
-import type { CreatePreparationPlanInput, PreparationPlanReceipt } from "./roles-api.ts";
+import type { CreatePreparationPlanInput, PreparationPlanReceipt, RolePreparationContext } from "./roles-api.ts";
 import type { ProfilePlan } from "./research-api.ts";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -43,17 +43,17 @@ function plan(): ProfilePlan {
   } };
 }
 
-test("retry reuses request identity only for the same versions and choices", () => {
+test("retry reuses request identity only for the same versions and choices", async () => {
   const original = input();
-  const first = resolvePreparationRequest(null, original, () => id(8));
-  assert.strictEqual(resolvePreparationRequest(first, input(), () => { throw new Error("must not generate"); }), first);
+  const first = await resolvePreparationRequest(null, original, () => id(8));
+  assert.strictEqual(await resolvePreparationRequest(first, input(), () => { throw new Error("must not generate"); }), first);
   const changes: Array<(value: ReturnType<typeof input>) => void> = [
     (v) => { v.role_id = id(9); }, (v) => { v.role_revision++; }, (v) => { v.role_sha256 = "b".repeat(64); },
     (v) => { v.profile_revision++; }, (v) => { v.profile_sha256 = "b".repeat(64); },
     (v) => { v.deliverables = ["skill_recommendations"]; }, (v) => { v.time_budget_seconds = 1200; },
   ];
   for (const change of changes) { const value = input(); change(value);
-    assert.equal(resolvePreparationRequest(first, value, () => id(10)).requestId, id(10)); }
+    assert.equal((await resolvePreparationRequest(first, value, () => id(10))).requestId, id(10)); }
 });
 
 test("session recovery retains choices, empty selection and saved draft without crossing roles", () => {
@@ -149,4 +149,59 @@ test("a pending read cannot resolve a timed-out confirmation of the same version
   assert.equal(confirmationStillUnknown(attempt, current), false);
   current.snapshot.plan.revision = 1; current.digest = "b".repeat(64);
   assert.equal(confirmationStillUnknown(attempt, current), false);
+});
+
+test("editing a historical draft keeps its answers and settings on exactly the original role version", () => {
+  const saved = receipt();
+  const answer = { line: 1, answer: "维护过线上服务" };
+  saved.snapshot.followup_task_id = id(7);
+  saved.snapshot.followup_answers = [answer];
+  saved.snapshot.focus = "旧重点";
+  saved.snapshot.interview_date = "2027-02-15";
+  saved.snapshot.memory_selection = [{ id: id(9), revision: 3, statement: "经历", excerpt: null, evidence_status: "self_reported" }];
+  const context = { role: { id: id(1), revision: 2, content_sha256: digest },
+    profile: { revision: 4, content_sha256: digest } } as RolePreparationContext;
+  const fields = { ...preparationFields(saved), notes: " 新重点 " };
+  assert.deepEqual(preparationInput(context, fields, matchingFollowups(saved, context.role)), {
+    ...input(), memory_references: [{ id: id(9), revision: 3 }],
+    followup_task_id: id(7), followup_answers: [answer], focus: "新重点", interview_date: "2027-02-15",
+  });
+  for (const change of [{ id: id(2) }, { revision: 3 }, { content_sha256: "b".repeat(64) }]) {
+    assert.deepEqual(matchingFollowups(saved, { ...context.role, ...change }), {});
+  }
+});
+
+test("session identity reuses legacy keys without persisting answers or focus text", async () => {
+  const payload = { ...input(), focus: "准备重点", followup_task_id: id(4), followup_answers: [{ line: 1, answer: "个人回答" }] };
+  const legacy = { requestId: id(2), payloadKey: JSON.stringify(payload) };
+  const identity = await resolvePreparationRequest(legacy, payload);
+  assert.equal(identity.requestId, legacy.requestId);
+  assert.match(identity.payloadKey, /^[0-9a-f]{64}$/);
+  const store = storage();
+  saveSetupDraft({ ...choices(), identity }, store);
+  assert.doesNotMatch(store.getItem(PREPARATION_SETUP_KEY)!, /准备重点|个人回答/);
+  const changed = await resolvePreparationRequest(identity, { ...payload, followup_answers: [{ line: 1, answer: "修订" }] });
+  assert.notEqual(changed.requestId, identity.requestId);
+});
+
+test("only an explicit request collision gets one new identity when saving a draft", async () => {
+  const originalFetch = globalThis.fetch;
+  const requests: string[] = [];
+  const tracked: string[] = [];
+  try {
+    globalThis.fetch = async (_, init) => {
+      requests.push(JSON.parse(String(init?.body)).request_id);
+      if (requests.length === 1) return Response.json({ error: { code: "PREPARATION_REQUEST_ID_CONFLICT" } }, { status: 409 });
+      if (requests.length === 2) return Response.json(receipt(), { status: 201 });
+      return Response.json({ error: { code: "PREPARATION_CONTEXT_STALE" } }, { status: 409 });
+    };
+    const remember = (v: NonNullable<SetupDraft["identity"]>) => { tracked.push(v.requestId); };
+    const saved = await submitPreparationDraft(input(), null, remember);
+    assert.equal(saved.id, id(3));
+    assert.equal(requests.length, 2);
+    assert.notEqual(requests[0], requests[1]);
+    await assert.rejects(submitPreparationDraft(input(), null, remember));
+    assert.equal(requests.length, 3);
+    assert.deepEqual(requests, tracked);
+  } finally { globalThis.fetch = originalFetch; }
 });

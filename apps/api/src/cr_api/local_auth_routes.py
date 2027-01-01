@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from uuid import uuid4
 
 from cr_core.local_auth import (
@@ -42,6 +43,10 @@ from cr_api.recovery_keys import (
 )
 
 _DUMMY_PASSWORD_HASH = "scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAAA$" + "0" * 64
+
+
+logger = logging.getLogger(__name__)
+USERNAME_ERROR = "用户名须以英文字母开头，限 3–32 位，可含数字、点、下划线和短横线"
 
 
 class RegisterRequest(BaseModel):
@@ -167,7 +172,7 @@ def local_auth_router(
                 request,
                 422,
                 "USERNAME_INVALID",
-                "用户名需为 3–32 位字母、数字、下划线或短横线，且以字母开头",
+                USERNAME_ERROR,
             )
         if (problem := password_problem(payload.password)) is not None:
             return _auth_error(
@@ -225,7 +230,9 @@ def local_auth_router(
                 username=username,
             )
         except (RedisError, RuntimeError):
-            return _auth_error(request, 503, "AUTH_UNAVAILABLE", "认证服务暂时不可用")
+            # Registration has committed. The one-time code cannot be read back later.
+            logger.warning("registration_session_unavailable request_id=%s", _request_id(request))
+            token = None
         response = JSONResponse(
             status_code=201,
             content={
@@ -233,11 +240,15 @@ def local_auth_router(
                 "workspace_id": str(identity.workspace_id),
                 "username": username,
                 "recovery_code": recovery_code,
-                "message": "注册成功，请妥善保存恢复码",
+                "session_created": token is not None,
+                "message": "注册成功，请妥善保存恢复码"
+                if token
+                else "注册成功，请保存恢复码后登录",
             },
             headers=AUTH_HEADERS,
         )
-        set_session_cookie(response, request, token, remember_me=False)
+        if token is not None:
+            set_session_cookie(response, request, token, remember_me=False)
         return response
 
     @router.post("/v1/auth/login")
@@ -315,7 +326,7 @@ def local_auth_router(
                 request,
                 422,
                 "USERNAME_INVALID",
-                "用户名需为 3–32 位字母、数字、下划线或短横线，且以字母开头",
+                USERNAME_ERROR,
             )
         if (problem := password_problem(payload.new_password)) is not None:
             return _auth_error(

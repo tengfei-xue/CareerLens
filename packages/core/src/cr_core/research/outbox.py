@@ -14,6 +14,10 @@ from cr_core.tenancy import WorkspaceContext, workspace_session
 LOST_MODEL_MESSAGE_AFTER_SECONDS = 300
 MODEL_REDELIVERY_BASE_SECONDS = 300
 MODEL_REDELIVERY_MAX_SECONDS = 3600
+# Saturate before multiplication so even very old rows cannot overflow power().
+MODEL_REDELIVERY_MAX_EXPONENT = (
+    (MODEL_REDELIVERY_MAX_SECONDS - 1) // MODEL_REDELIVERY_BASE_SECONDS
+).bit_length()
 # Replay only the latest model message, when no unclassified operation is in
 # flight and no newer generation superseded it. next_attempt_at bounds retries.
 LOST_MODEL_MESSAGE_PREDICATE = """
@@ -30,33 +34,6 @@ AND EXISTS (SELECT 1 FROM research_tasks t JOIN research_runs r
       AND r.graph_version='research-model-v2'
       AND r.input_snapshot->>'schema_version'='profile-plan-v2'
       AND r.input_snapshot->'plan'->>'status'='confirmed'
-      AND (
-          (research_outbox_events.event_type='research.run'
-           AND research_outbox_events.delivery_no=0
-           AND research_outbox_events.resume_no=0
-           AND r.resume_no=0
-           AND NOT EXISTS (SELECT 1 FROM research_outbox_events newer
-               WHERE newer.workspace_id=research_outbox_events.workspace_id
-                 AND newer.run_id=research_outbox_events.run_id
-                 AND (newer.delivery_no>0 OR newer.resume_no>0)))
-          OR (research_outbox_events.event_type='research.run.delivery'
-           AND research_outbox_events.delivery_no>0
-           AND research_outbox_events.resume_no=0
-           AND research_outbox_events.delivery_no=(
-               SELECT max(delivery.delivery_no) FROM research_outbox_events delivery
-               WHERE delivery.workspace_id=research_outbox_events.workspace_id
-                 AND delivery.run_id=research_outbox_events.run_id
-                 AND delivery.event_type='research.run.delivery')
-           AND coalesce((research_outbox_events.payload->>'resume_no')::integer,0)=r.resume_no)
-          OR (research_outbox_events.event_type='research.run.resume'
-           AND research_outbox_events.resume_no>0
-           AND research_outbox_events.resume_no=r.resume_no
-           AND NOT EXISTS (SELECT 1 FROM research_outbox_events delivery
-               WHERE delivery.workspace_id=research_outbox_events.workspace_id
-                 AND delivery.run_id=research_outbox_events.run_id
-                 AND delivery.event_type='research.run.delivery'
-                 AND delivery.payload->>'resume_no'=r.resume_no::text))
-      )
       AND (
           (t.status='queued' AND r.status='queued'
            AND r.lease_owner IS NULL AND r.lease_until IS NULL)
@@ -75,20 +52,6 @@ AND EXISTS (SELECT 1 FROM research_tasks t JOIN research_runs r
       )
   )
 """
-# A resume supersedes the original message even if publication never committed.
-SUPERSEDED_INITIAL_MESSAGE_PREDICATE = """
-NOT EXISTS (SELECT 1 FROM research_outbox_events newer
-    WHERE newer.workspace_id=research_outbox_events.workspace_id
-      AND newer.run_id=research_outbox_events.run_id
-      AND (newer.resume_no>0 OR newer.delivery_no>0))
-"""
-SUPERSEDED_RESUME_MESSAGE_PREDICATE = """
-NOT EXISTS (SELECT 1 FROM research_outbox_events newer
-    WHERE newer.workspace_id=research_outbox_events.workspace_id
-      AND newer.run_id=research_outbox_events.run_id
-      AND newer.event_type='research.run.delivery'
-      AND newer.payload->>'resume_no'=research_outbox_events.resume_no::text)
-"""
 UNPUBLISHED_DELIVERY_MESSAGE_PREDICATE = """
 EXISTS (
     SELECT 1 FROM research_tasks t JOIN research_runs r
@@ -100,9 +63,6 @@ EXISTS (
       AND t.status=r.status
       AND (r.status='queued' OR (r.status='running'
           AND r.lease_until<=now()-interval '30 seconds'))
-      AND NOT EXISTS (SELECT 1 FROM research_outbox_events newer
-          WHERE newer.workspace_id=r.workspace_id AND newer.run_id=r.id
-            AND newer.delivery_no>research_outbox_events.delivery_no)
       AND NOT EXISTS (SELECT 1 FROM tool_operations blocked
           WHERE blocked.workspace_id=r.workspace_id AND blocked.run_id=r.id
             AND blocked.status IN ('STARTED','UNKNOWN')))
@@ -112,12 +72,6 @@ UNPUBLISHED_OUTBOX_PREDICATE = (
 published_at IS NULL
 AND (claim_until IS NULL OR claim_until < now())
 AND next_attempt_at <= now()
-AND (event_type<>'research.run' OR """
-    + SUPERSEDED_INITIAL_MESSAGE_PREDICATE
-    + """)
-AND (event_type<>'research.run.resume' OR """
-    + SUPERSEDED_RESUME_MESSAGE_PREDICATE
-    + """)
 AND (event_type<>'research.run.delivery' OR """
     + UNPUBLISHED_DELIVERY_MESSAGE_PREDICATE
     + """)
@@ -125,7 +79,11 @@ AND (event_type<>'research.run.delivery' OR """
 )
 CLAIMABLE_OUTBOX_PREDICATE = (
     """
-(
+EXISTS (SELECT 1 FROM cr_current_research_outbox current_event
+        WHERE current_event.workspace_id=research_outbox_events.workspace_id
+          AND current_event.run_id=research_outbox_events.run_id
+          AND current_event.id=research_outbox_events.id)
+AND (
     ("""
     + UNPUBLISHED_OUTBOX_PREDICATE
     + """)
@@ -237,7 +195,7 @@ def submit_outbox(engine: Engine, identity: WorkspaceContext, event_id: UUID, ow
                     now()+make_interval(secs=>least(
                         CAST(:max_backoff AS double precision),
                         CAST(:base_backoff AS double precision)
-                            * power(2,greatest(attempts-2,0))))
+                            * power(2,least(:max_exponent,greatest(attempts-2,0)))))
                 ELSE next_attempt_at END,
                 claim_owner=NULL,claim_until=NULL
             WHERE workspace_id=:workspace AND id=:event AND claim_owner=:owner
@@ -252,6 +210,7 @@ def submit_outbox(engine: Engine, identity: WorkspaceContext, event_id: UUID, ow
                 "lost_after": LOST_MODEL_MESSAGE_AFTER_SECONDS,
                 "base_backoff": MODEL_REDELIVERY_BASE_SECONDS,
                 "max_backoff": MODEL_REDELIVERY_MAX_SECONDS,
+                "max_exponent": MODEL_REDELIVERY_MAX_EXPONENT,
             },
         ).rowcount
     if count != 1:
@@ -270,7 +229,7 @@ def release_outbox(engine: Engine, identity: WorkspaceContext, event_id: UUID, o
                     now()+make_interval(secs=>least(
                         CAST(:max_backoff AS double precision),
                         CAST(:base_backoff AS double precision)
-                            * power(2,greatest(attempts-2,0))))
+                            * power(2,least(:max_exponent,greatest(attempts-2,0)))))
                 )
             END
             WHERE workspace_id=:workspace AND id=:event AND claim_owner=:owner
@@ -284,6 +243,7 @@ def release_outbox(engine: Engine, identity: WorkspaceContext, event_id: UUID, o
                 "lost_after": LOST_MODEL_MESSAGE_AFTER_SECONDS,
                 "base_backoff": MODEL_REDELIVERY_BASE_SECONDS,
                 "max_backoff": MODEL_REDELIVERY_MAX_SECONDS,
+                "max_exponent": MODEL_REDELIVERY_MAX_EXPONENT,
             },
         )
 
@@ -399,9 +359,8 @@ def _delivery_send_allowed(
             return False
         allowed = session.execute(
             text(
-                "SELECT NOT EXISTS (SELECT 1 FROM research_outbox_events "
-                "WHERE workspace_id=:workspace AND run_id=:run "
-                "AND event_type='research.run.delivery' AND delivery_no>:delivery) "
+                "SELECT EXISTS (SELECT 1 FROM cr_current_research_outbox "
+                "WHERE workspace_id=:workspace AND run_id=:run AND id=:event) "
                 "AND EXISTS (SELECT 1 FROM research_task_events "
                 "WHERE workspace_id=:workspace AND task_id=:task AND run_id=:run "
                 "AND event_type IN ('research_delivery_scheduled','resumed') "

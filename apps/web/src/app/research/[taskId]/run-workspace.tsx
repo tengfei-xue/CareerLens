@@ -34,6 +34,7 @@ function failureMessage(error: unknown): string {
 
 const VIEW_META: Record<TaskView, { label: string; badge: string; dot: string }> = {
   plan: { label: "待确认方案", badge: "bg-slate-100 text-slate-700", dot: "bg-slate-400" },
+  questions: { label: "待补充", badge: "bg-amber-50 text-amber-800", dot: "bg-amber-500" },
   running: { label: "执行中", badge: "bg-blue-50 text-[#0058db]", dot: "bg-[#0066ff]" },
   paused: { label: "已暂停", badge: "bg-amber-50 text-amber-800", dot: "bg-amber-500" },
   recovery: { label: "等待处理", badge: "bg-amber-50 text-amber-800", dot: "bg-amber-500" },
@@ -78,7 +79,6 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
   const [activityOpen, setActivityOpen] = useState(false);
   const [planError, setPlanError] = useState(false);
   const [activityError, setActivityError] = useState(false);
-  const [questionsKey, setQuestionsKey] = useState(0);
   const generation = useRef(0);
   const request = useRef<AbortController | null>(null);
   const planKey = useRef<string | null>(null);
@@ -109,7 +109,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
         const nextPlan = planResult.value;
         if (nextPlan) {
           planKey.current = nextPlanKey;
-          setPlan((current) => current !== null && current.digest === nextPlan.digest && current.task_status === nextPlan.task_status && current.run_id === nextPlan.run_id ? current : nextPlan);
+          setPlan((current) => current !== null && current.digest === nextPlan.digest && current.task_status === nextPlan.task_status && current.snapshot.plan.status === nextPlan.snapshot.plan.status && current.run_id === nextPlan.run_id ? current : nextPlan);
         }
         setPlanError(false);
       } else {
@@ -158,7 +158,6 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
     setDraft(value); setStale(backgroundStale);
   }, []);
   const onChanged = useCallback(() => { void load(true); }, [load]);
-  const onAnswersSaved = useCallback(() => { setQuestionsKey((value) => value + 1); void load(); }, [load]);
 
   if (!validId) return <ErrorNotice title="这个任务链接打不开">{error}</ErrorNotice>;
 
@@ -183,7 +182,7 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
         <h1 className="m-0 text-[23px] font-semibold leading-tight tracking-[-0.025em] text-slate-900 [overflow-wrap:anywhere]">{title}</h1>
         <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] font-medium", meta.badge)}><span className={cn("size-1.5 rounded-full", meta.dot)} />{meta.label}</span>
       </div>
-      <p className="m-0 mt-2 text-[13.5px] leading-relaxed text-slate-500">{[company, plan ? `依据：${plan.snapshot.request.profile.length} 段背景、${plan.snapshot.request.source_urls.filter(Boolean).length} 份资料` : null].filter(Boolean).join(" · ") || "正在核对本次准备依据"}</p>
+      <p className="m-0 mt-2 text-[13.5px] leading-relaxed text-slate-500">{[company, plan ? `已选 ${plan.snapshot.request.source_urls.filter(Boolean).length} 份资料` : null].filter(Boolean).join(" · ") || "正在核对本次准备依据"}</p>
     </header>
 
     {error ? <div className="mb-4"><ErrorNotice title={status ? "状态暂未更新" : "任务暂时打不开"} actions={<button type="button" className={cn("rounded px-2 py-1 text-[#0066ff]", FOCUS_RING)} onClick={() => void load(true)}>重新读取</button>}>{error}</ErrorNotice></div> : null}
@@ -192,16 +191,16 @@ export default function RunWorkspace({ taskId }: { taskId: string }) {
       <StageBar view={view} />
       {view === "plan" && preparation ? <>
         {stale ? <div className="mx-6 mt-6 rounded-xl border border-amber-200/80 bg-amber-50/90 px-4 py-2.5 text-[12.5px] text-amber-900 sm:mx-7">你的个人背景或目标岗位在方案生成后有更新，确认前请通过「修改设置」按最新内容重新生成方案。</div> : null}
-        <div className="p-6 pb-0 sm:p-7 sm:pb-0"><PreparationPlanReview key={`${plan!.task_id}:${plan!.digest}`} initialPlan={plan!} embedded onTrack={onChanged} onAnswersSaved={onAnswersSaved} onDraftLoaded={onDraftLoaded} /></div>
+        <div className="p-6 pb-0 sm:p-7 sm:pb-0"><PreparationPlanReview key={`${plan!.task_id}:${plan!.digest}`} initialPlan={plan!} embedded onTrack={onChanged} onAnswersSaved={onChanged} onDraftLoaded={onDraftLoaded} /></div>
       </> : view === "plan" && plan && isModelPlan(plan) ? <div className="p-6 sm:p-7"><ModelPlanView plan={plan} /></div>
       : view === "plan" && plan ? <div className="p-6 sm:p-7"><PlanEditor reviewOnly initialTaskId={validId} onTrack={onChanged} /></div>
       : status ? <>
         <div className="space-y-5 p-6 sm:p-7">
           <div className="space-y-1.5"><h2 className="m-0 text-[17px] font-semibold text-slate-900">{explanation.title}</h2><p className="m-0 text-[13.5px] leading-relaxed text-slate-500">{explanation.detail}</p></div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label={explanation.title} aria-valuetext={meta.label}><div className={cn("h-full rounded-full", view === "completed" ? "w-full bg-emerald-500" : view === "running" ? "w-2/5 animate-pulse bg-[#0066ff]" : view === "failed" ? "w-1/3 bg-rose-400" : "w-1/3 bg-amber-400")} /></div>
-          <ol className="m-0 list-none divide-y divide-slate-900/[0.06] overflow-hidden rounded-xl border border-slate-900/[0.07] p-0">{milestones(view).map((item) => <li key={item.title} className="flex items-center gap-3 bg-white px-4 py-3.5"><MilestoneIcon state={item.state} /><div className="min-w-0"><div className={cn("text-[13.5px] font-medium", item.state === "todo" ? "text-slate-400" : "text-slate-900")}>{item.title}</div><div className="mt-0.5 text-[12px] text-slate-500">{item.detail}</div></div></li>)}</ol>
-
-          {status.status === "waiting_user" && !preparation ? <TaskQuestions key={`${validId}:${status.current_run_id}:${questionsKey}`} taskId={validId} runId={status.current_run_id} onContinued={onAnswersSaved} onLoaded={() => {}} /> : null}
+          {view === "questions" ? <TaskQuestions key={`${validId}:${status.current_run_id}`} taskId={validId} runId={status.current_run_id} onContinued={onChanged} /> : <>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label={explanation.title} aria-valuetext={meta.label}><div className={cn("h-full rounded-full", view === "completed" ? "w-full bg-emerald-500" : view === "running" ? "w-2/5 animate-pulse bg-[#0066ff]" : view === "failed" ? "w-1/3 bg-rose-400" : "w-1/3 bg-amber-400")} /></div>
+            <ol className="m-0 list-none divide-y divide-slate-900/[0.06] overflow-hidden rounded-xl border border-slate-900/[0.07] p-0">{milestones(view).map((item) => <li key={item.title} className="flex items-center gap-3 bg-white px-4 py-3.5"><MilestoneIcon state={item.state} /><div className="min-w-0"><div className={cn("text-[13.5px] font-medium", item.state === "todo" ? "text-slate-400" : "text-slate-900")}>{item.title}</div><div className="mt-0.5 text-[12px] text-slate-500">{item.detail}</div></div></li>)}</ol>
+          </>}
           <div className="flex flex-wrap items-center gap-5 pt-0.5 text-[12.5px] text-slate-500">
             <button type="button" aria-expanded={planOpen} onClick={() => setPlanOpen((value) => !value)} className={cn("inline-flex cursor-pointer items-center gap-1 rounded border-0 bg-transparent p-0 hover:text-slate-900", FOCUS_RING)}>{planOpen ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}查看原方案</button>
             <button type="button" aria-expanded={activityOpen} onClick={() => setActivityOpen((value) => !value)} className={cn("inline-flex cursor-pointer items-center gap-1 rounded border-0 bg-transparent p-0 hover:text-slate-900", FOCUS_RING)}>{activityOpen ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}查看详细动态</button>

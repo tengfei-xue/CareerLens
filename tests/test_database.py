@@ -32,8 +32,11 @@ pytestmark = pytest.mark.integration
 
 
 def migration(connection, target="head"):
+    from scripts.bootstrap_database import ensure_legacy_provisioner
+
     config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
     config.attributes["connection"] = connection
+    ensure_legacy_provisioner(connection, config, target)
     command.upgrade(config, target)
 
 

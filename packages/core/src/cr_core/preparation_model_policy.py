@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 from cr_core.config import Settings
 from cr_core.model_provider_settings import active_model_provider
@@ -62,7 +63,7 @@ class PreparationModelRegistry(BaseModel):
 _POLICY_FILE = TypeAdapter(PreparationModelPolicy | PreparationModelRegistry)
 _MAX_SINGLE_POLICY_BYTES = 65536
 _MAX_REGISTRY_BYTES = 1024 * 1024
-# 管理员审核的模型策略文件在容器内的固定路径（由部署挂载，不作为配置项暴露）。
+# 保留容器默认挂载路径。自定义路径仅由服务端配置指定。
 PREPARATION_MODEL_POLICY_FILE = "/run/secrets/cr-preparation-model-policy.json"
 # Mirrors cr_model_config_v3_valid: a consented preparation plan admits exactly one request.
 PREPARATION_MAX_REQUESTS = 1
@@ -103,61 +104,47 @@ def _bounded_policy(policy: PreparationModelPolicy) -> PreparationModelPolicy:
 
 def _read_policy_document(settings: Settings):
     try:
-        with Path(PREPARATION_MODEL_POLICY_FILE).open("rb") as source:
+        path = settings.preparation_model_policy_file or Path(PREPARATION_MODEL_POLICY_FILE)
+        with path.open("rb") as source:
             content = source.read(_MAX_REGISTRY_BYTES + 1)
-    except OSError:
+    except FileNotFoundError:
         return None
     if len(content) > _MAX_REGISTRY_BYTES:
         raise ValueError("policy_too_large")
-    return _POLICY_FILE.validate_json(content)
+    loaded = _POLICY_FILE.validate_json(content)
+    if isinstance(loaded, PreparationModelPolicy) and len(content) > _MAX_SINGLE_POLICY_BYTES:
+        raise ValueError("policy_too_large")
+    return loaded
+
+
+def _owner_policy(
+    loaded: PreparationModelPolicy | PreparationModelRegistry | None,
+    settings: Settings,
+    identity: WorkspaceContext | None,
+) -> PreparationModelPolicy | None:
+    if isinstance(loaded, PreparationModelRegistry):
+        if identity is None:
+            raise ValueError("policy_identity_required")
+        loaded = next(
+            (
+                entry.policy
+                for entry in loaded.entries
+                if (entry.workspace_id, entry.actor_id)
+                == (identity.workspace_id, identity.actor_id)
+            ),
+            None,
+        )
+    if loaded is None:
+        return None
+    _validate_policy(loaded, settings)
+    return _bounded_policy(loaded)
 
 
 def load_preparation_model_policy(
     settings: Settings, identity: WorkspaceContext | None = None
 ) -> PreparationModelPolicy | None:
     try:
-        loaded = _read_policy_document(settings)
-        if loaded is None:
-            return None
-        if isinstance(loaded, PreparationModelRegistry):
-            if identity is None:
-                raise ValueError("policy_identity_required")
-            policy = next(
-                (
-                    entry.policy
-                    for entry in loaded.entries
-                    if (entry.workspace_id, entry.actor_id)
-                    == (identity.workspace_id, identity.actor_id)
-                ),
-                None,
-            )
-            if policy is None:
-                return None
-        else:
-            if Path(PREPARATION_MODEL_POLICY_FILE).stat().st_size > (_MAX_SINGLE_POLICY_BYTES):
-                raise ValueError("policy_too_large")
-            policy = loaded
-        _validate_policy(policy, settings)
-        return _bounded_policy(policy)
-    except (OSError, ValueError):
-        raise ModelPlanError("preparation_model_unavailable") from None
-
-
-def load_template_preparation_model_policy(
-    settings: Settings,
-) -> tuple[PreparationModelPolicy, UUID] | None:
-    """Return the reviewed template policy and its template workspace for BYOK cloning.
-
-    Only a registry document carries a template binding. A single-policy file has no
-    separate template workspace to clone pricing from, so it returns None.
-    """
-    try:
-        loaded = _read_policy_document(settings)
-        if not isinstance(loaded, PreparationModelRegistry) or not loaded.entries:
-            return None
-        template = loaded.entries[0]
-        _validate_policy(template.policy, settings)
-        return _bounded_policy(template.policy), template.workspace_id
+        return _owner_policy(_read_policy_document(settings), settings, identity)
     except (OSError, ValueError):
         raise ModelPlanError("preparation_model_unavailable") from None
 
@@ -179,25 +166,30 @@ def _ensure_model_account(
                     "template_account": template_account,
                 },
             ).scalar_one_or_none()
-    except Exception:
-        return None
+    except SQLAlchemyError:
+        raise ModelPlanError("preparation_model_unavailable") from None
 
 
 def load_effective_preparation_model_policy(
     engine, identity: WorkspaceContext, settings: Settings
 ) -> PreparationModelPolicy | None:
     """Use the user's enabled BYOK route for new plans; keep platform fallback unchanged."""
-    base = load_preparation_model_policy(settings, identity)
-    target = None
-    if settings.model_credential_key is not None:
-        try:
-            target = active_model_provider(engine, identity, settings)
-        except ValueError:
-            raise ModelPlanError("preparation_model_unavailable") from None
-    if target is not None and target["provider"] == "custom":
-        template = load_template_preparation_model_policy(settings)
-        if template is None:
+    try:
+        # Resolve owner and template from one document, even during file rotation.
+        loaded = _read_policy_document(settings)
+        base = _owner_policy(loaded, settings, identity)
+        if not isinstance(loaded, PreparationModelRegistry) or not loaded.entries:
             return base
+        # Automatically persisted credential keys support the same BYOK selection.
+        target = active_model_provider(engine, identity, settings)
+        if target is None and base is not None:
+            return base
+        entry = loaded.entries[0]
+        _validate_policy(entry.policy, settings)
+        template = (_bounded_policy(entry.policy), entry.workspace_id)
+    except (OSError, ValueError, SQLAlchemyError):
+        raise ModelPlanError("preparation_model_unavailable") from None
+    if target is not None:
         account_id = _ensure_model_account(
             engine, identity, template, "cr_ensure_byok_model_account"
         )
@@ -220,11 +212,6 @@ def load_effective_preparation_model_policy(
             config=config,
             quota=template[0].quota,
         )
-    if base is not None:
-        return base
-    template = load_template_preparation_model_policy(settings)
-    if template is None:
-        return None
     account_id = _ensure_model_account(
         engine, identity, template, "cr_ensure_platform_model_account"
     )

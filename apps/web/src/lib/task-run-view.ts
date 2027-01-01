@@ -4,7 +4,7 @@ import type { RolePreparationContext } from "./roles-api.ts";
 import type { TaskActivityEvent } from "./task-activity.ts";
 import { failureLabel } from "./task-notice.ts";
 
-export type TaskView = "plan" | "running" | "paused" | "recovery" | "failed" | "completed";
+export type TaskView = "plan" | "questions" | "running" | "paused" | "recovery" | "failed" | "completed";
 
 export function taskView(status: ResearchStatus | null, plan: ProfilePlan | ModelPlan | null): TaskView {
   if (status?.status === "succeeded" || status?.status === "partial") return "completed";
@@ -15,8 +15,10 @@ export function taskView(status: ResearchStatus | null, plan: ProfilePlan | Mode
     status?.status === "waiting_user"
     && plan?.task_id === status.id
     && plan.run_id === status.current_run_id
-    && plan.snapshot.plan.status === "pending_confirmation"
-  ) return "plan";
+  ) {
+    if (plan.snapshot.plan.status === "pending_confirmation") return "plan";
+    if (plan.snapshot.plan.status === "confirmed") return "questions";
+  }
   return "running";
 }
 
@@ -70,6 +72,7 @@ export function taskExplanation(status: ResearchStatus | null): { title: string;
     title: "准备任务中断了",
     detail: `${status.error_code ? failureLabel(status.error_code) : "本次执行未能完成"}。已保存的方案、补充内容与执行记录都会保留${status.retry_available ? "，可以确认后从中断处继续。" : "。"}`,
   };
+  if (status.status === "waiting_user") return { title: "等待补充经历", detail: "提交回答后将继续整理报告。" };
   if (status.status === "queued") return { title: "准备任务已排队", detail: "方案已确认，等待开始查阅资料。本页会自动更新状态。" };
   return { title: "正在整理面试重点与追问要点", detail: "你可以留在这里等结果，也可以稍后从准备记录回来。" };
 }

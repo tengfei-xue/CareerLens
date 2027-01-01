@@ -63,6 +63,7 @@ def test_presence_connection_failure_is_unavailable(monkeypatch):
 def test_consumer_only_publishes_for_dispatcher_queue_and_stops_timer(monkeypatch):
     client = Mock()
     consumer = Mock()
+    consumer.hostname = "jobs@synthetic"
     consumer.app.conf.broker_url = "redis://synthetic"
     consumer.app.conf.broker_transport_options = {"global_keyprefix": "isolated:"}
     consumer.task_consumer.queues = [SimpleNamespace(name="another-queue")]
@@ -76,11 +77,19 @@ def test_consumer_only_publishes_for_dispatcher_queue_and_stops_timer(monkeypatc
     client.set.assert_not_called()
     consumer.task_consumer.consuming_from.return_value = True
     step.publish()
-    assert client.set.call_count == 1
-    client.set.assert_called_once_with("isolated:" + presence.PRESENCE_KEY, b"1", ex=20)
+    assert client.set.call_count == 2
+    client.set.assert_any_call("isolated:" + presence.PRESENCE_KEY, b"1", ex=20)
+    consumer.task_consumer.queues = [SimpleNamespace(name="cr-job-discovery")]
+    consumer.task_consumer.consuming_from.side_effect = lambda name: name == "cr-job-discovery"
+    step.publish()
+    assert client.set.call_count == 3
+    key = client.set.call_args.args[0]
+    assert key == "isolated:" + presence._marker(consumer.hostname)
+    assert consumer.hostname not in key
+    assert key != "isolated:" + presence._marker("other@synthetic")
     consumer.task_consumer = None
     step.publish()
-    assert client.set.call_count == 1
+    assert client.set.call_count == 3
     step.stop(consumer)
     consumer.timer.cancel.assert_called_once_with(consumer.timer.call_repeatedly.return_value)
     client.close.assert_called_once()

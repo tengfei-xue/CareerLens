@@ -42,11 +42,11 @@ services:
   # 通用后台任务 Worker
   worker:
     <<: *python
-    command: ["celery", "-A", "cr_worker.app:app", "worker", "--loglevel=WARNING", "--concurrency=4", "--hostname=careerlens-worker@%h", "--without-gossip", "--without-mingle"]
+    command: ["celery", "-A", "cr_worker.app:app", "worker", "--loglevel=WARNING", "--concurrency=4", "--hostname=careerlens-worker@%h", "--without-gossip", "--without-mingle", "--without-heartbeat"]
     depends_on:
       migrate: {condition: service_completed_successfully}
     healthcheck:
-      test: ["CMD-SHELL", "celery -A cr_worker.app:app inspect ping --destination careerlens-worker@$$HOSTNAME --timeout 5"]
+      test: ["CMD-SHELL", "python -m cr_worker.presence careerlens-worker@$$HOSTNAME"]
       interval: 15s
       timeout: 10s
       retries: 10
@@ -54,11 +54,11 @@ services:
   # 牛客岗位发现专用队列 Worker（与常规任务队列隔离）
   job-discovery-worker:
     <<: *python
-    command: ["celery", "-A", "cr_worker.app:app", "worker", "--queues=cr-job-discovery", "--loglevel=WARNING", "--pool=threads", "--concurrency=4", "--hostname=careerlens-job-discovery@%h", "--without-gossip", "--without-mingle"]
+    command: ["celery", "-A", "cr_worker.app:app", "worker", "--queues=cr-job-discovery", "--loglevel=WARNING", "--pool=threads", "--concurrency=4", "--hostname=careerlens-job-discovery@%h", "--without-gossip", "--without-mingle", "--without-heartbeat"]
     depends_on:
       migrate: {condition: service_completed_successfully}
     healthcheck:
-      test: ["CMD-SHELL", "celery -A cr_worker.app:app inspect ping --destination=careerlens-job-discovery@$$HOSTNAME --timeout 5"]
+      test: ["CMD-SHELL", "python -m cr_worker.presence careerlens-job-discovery@$$HOSTNAME"]
       interval: 15s
       timeout: 10s
       retries: 10

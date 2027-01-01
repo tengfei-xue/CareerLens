@@ -9,6 +9,7 @@ import redis
 from broker_test_isolation import broker_client
 from celery import Celery
 from cr_core.worker_presence import PRESENCE_KEY
+from cr_worker.results import RESULT_BACKEND
 from test_database import db as db
 from test_model_v2_broker_redelivery import broker as broker
 from test_model_v2_broker_redelivery import broker_key_prefix as broker_key_prefix
@@ -56,7 +57,7 @@ def test_worker_result_backend_is_namespaced(db, broker, broker_key_prefix):
     producer = Celery(
         "isolated-result-producer",
         broker=broker.url,
-        backend=broker.url,
+        backend=RESULT_BACKEND,
         broker_transport_options={"global_keyprefix": broker_key_prefix},
         result_backend_transport_options={"global_keyprefix": broker_key_prefix},
     )
@@ -84,6 +85,7 @@ def test_worker_result_backend_is_namespaced(db, broker, broker_key_prefix):
         plain_key = "celery-task-meta-" + result.id
         assert not raw.exists(plain_key)
         assert raw.exists(broker_key_prefix + plain_key)
+        assert 0 < raw.ttl(broker_key_prefix + plain_key) <= 3600
         assert set(raw.scan_iter(match="celery-task-meta-*")) == previous_result_keys
     finally:
         if worker is not None:

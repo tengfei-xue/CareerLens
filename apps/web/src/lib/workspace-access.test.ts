@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { confirmWorkspaceAccess, resetWorkspaceAccess } from "./workspace-access.ts";
+import { confirmWorkspaceAccess, readWorkspaceAccess, resetWorkspaceAccess } from "./workspace-access.ts";
 import type { OperationsAccess } from "./operations-api.ts";
 
 const access = (allowed: boolean): OperationsAccess => ({ allowed, scope: "current_workspace", identity_mode: "local" });
@@ -47,4 +47,23 @@ test("失败的检查作废旧结果，下一次重新确认", async () => {
   await assert.rejects(confirmWorkspaceAccess(request));
   assert.deepEqual(await confirmWorkspaceAccess(request), access(true));
   assert.equal(calls, 2);
+});
+
+test("切换账户后，旧请求成功或失败都不会改写新账户的权限缓存", async () => {
+  for (const succeeds of [true, false]) {
+    resetWorkspaceAccess();
+    const old = defer();
+    const pending = confirmWorkspaceAccess(() => old.promise);
+    resetWorkspaceAccess();
+    await confirmWorkspaceAccess(async () => access(false));
+    if (succeeds) {
+      old.resolve(access(true));
+      await pending;
+    } else {
+      old.reject(new Error("expired"));
+      await assert.rejects(pending);
+    }
+    assert.deepEqual(readWorkspaceAccess(), access(false));
+  }
+  resetWorkspaceAccess();
 });

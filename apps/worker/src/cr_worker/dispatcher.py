@@ -7,6 +7,8 @@ import signal
 import socket
 import threading
 import time
+from collections import OrderedDict
+from itertools import islice
 from uuid import uuid4
 
 from cr_core.config import get_settings
@@ -52,16 +54,19 @@ def discover_targets(engine, limit: int = TARGET_LIMIT) -> tuple[WorkspaceContex
 def _prune_target_caches(
     last_seen, current_page, protected, caches, *, now: float, ttl: float
 ) -> int:
-    stale = tuple(
-        item
-        for item, seen in last_seen.items()
-        if item not in current_page and item not in protected and now - seen >= ttl
-    )
-    for item in stale:
-        last_seen.pop(item, None)
+    # Entries are ordered by their last visit. Bound both inspection and removal.
+    removed = 0
+    for item in tuple(islice(last_seen, TARGET_LIMIT)):
+        if now - last_seen[item] < ttl:
+            break
+        del last_seen[item]
+        if item in current_page or item in protected:
+            last_seen[item] = now
+            continue
         for cache in caches:
             cache.pop(item, None)
-    return len(stale)
+        removed += 1
+    return removed
 
 
 def run_dispatch_loop(
@@ -84,8 +89,9 @@ def run_dispatch_loop(
     next_reconciling_scan = {identity: 0.0 for identity in identities}
     next_learning_scan = dict.fromkeys(identities, 0.0)
     next_discovery_scan = dict.fromkeys(identities, 0.0)
-    target_last_seen = dict.fromkeys(identities, 0.0)
-    last_prune_at = 0.0
+    target_last_seen: OrderedDict[WorkspaceContext, float] = OrderedDict()
+    next_prune_at = TARGET_CACHE_PRUNE_INTERVAL_SECONDS
+    protected = set(configured_identities)
     target_index = 0
     page_dispatched = False
     page_failed = False
@@ -121,7 +127,6 @@ def run_dispatch_loop(
                     next_reconciling_scan.setdefault(item, 0.0)
                     next_learning_scan.setdefault(item, 0.0)
                     next_discovery_scan.setdefault(item, 0.0)
-                    target_last_seen.setdefault(item, 0.0)
         elif refresh_targets is None and target_index >= len(identities):
             if identities and (not page_dispatched or page_failed):
                 if wait(ERROR_RETRY_SECONDS if page_failed else poll_interval):
@@ -129,23 +134,12 @@ def run_dispatch_loop(
             target_index = 0
             page_dispatched = False
             page_failed = False
-        if not identities:
-            if wait(poll_interval):
-                break
-            continue
-        identity = identities[target_index]
-        target_index += 1
         now = time.monotonic()
-        target_last_seen[identity] = now
-        if (
-            refresh_targets is not None
-            and target_index == 1
-            and now - last_prune_at >= TARGET_CACHE_PRUNE_INTERVAL_SECONDS
-        ):
-            _prune_target_caches(
+        if refresh_targets is not None and target_index == 0 and now >= next_prune_at:
+            removed = _prune_target_caches(
                 target_last_seen,
                 set(identities),
-                set(configured_identities),
+                protected,
                 (
                     next_recovery_scan,
                     next_reconciling_scan,
@@ -155,7 +149,17 @@ def run_dispatch_loop(
                 now=now,
                 ttl=TARGET_CACHE_TTL_SECONDS,
             )
-            last_prune_at = now
+            next_prune_at = now + (
+                poll_interval if removed == TARGET_LIMIT else TARGET_CACHE_PRUNE_INTERVAL_SECONDS
+            )
+        if not identities:
+            if wait(poll_interval):
+                break
+            continue
+        identity = identities[target_index]
+        target_index += 1
+        target_last_seen[identity] = now
+        target_last_seen.move_to_end(identity)
 
         def attempt(name, operation, *, default=False):
             nonlocal page_failed

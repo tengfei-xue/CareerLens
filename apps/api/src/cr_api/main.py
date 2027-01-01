@@ -284,7 +284,7 @@ AUTHENTICATION_READ_RETRY_DELAY_SECONDS = 0.05
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
-    # 登录始终启用；会话存于 Redis，签名密钥由 Redis 生成或复用，无需配置项。
+    # Redis 保存会话和验证码密钥。账号恢复码使用独立的持久密钥环。
     local_auth_secret = load_or_create_local_auth_secret(settings.redis_url.get_secret_value())
     engine = create_db_engine(settings)
     recovery_keys = LocalRecoveryKeys(
@@ -424,6 +424,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             session_cookie, cookie_options = request_cookie_config(
                 request.url.scheme, request.url.hostname or ""
             )
+            # A password change or account removal already rotated or cleared it.
+            if any(
+                header.startswith(session_cookie + "=")
+                for header in response.headers.getlist("set-cookie")
+            ):
+                return response
             response.set_cookie(
                 session_cookie,
                 request.cookies.get(session_cookie, ""),
@@ -1809,6 +1815,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         require_local_write_origin(request, origin)
         identity = controlled_identity(request)
+        if not payload.use_model:
+            # A user explicitly chose the existing evidence-only workflow. Do
+            # not fetch new documents or bind a paid model to this draft.
+            plan = await run_in_threadpool(
+                convert_preparation_plan,
+                engine,
+                identity,
+                plan_id,
+                payload.digest,
+                memory_enabled=memory_engine is not None,
+                allow_source_fallback=True,
+            )
+            if plan["snapshot"]["schema_version"] != "profile-plan-v1":
+                raise PreparationPlanError("preparation_plan_conflict")
+            return plan
         policy = await run_in_threadpool(
             load_effective_preparation_model_policy, engine, identity, settings
         )

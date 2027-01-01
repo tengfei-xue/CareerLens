@@ -525,6 +525,46 @@ def test_draft_catalog_excludes_legacy_and_model_current_runs(db, artifact):
     assert list_preparation_drafts(db.app, identity) == []
 
 
+def test_evidence_only_conversion_requires_existing_sources_and_confirmation(
+    db, artifact, authenticate_as, monkeypatch, tmp_path
+):
+    from cr_api import main
+    from fastapi.testclient import TestClient
+    from test_api import research_settings
+
+    identity, draft = preparation(db)
+    settings = research_settings(
+        database_url=db.app.url.render_as_string(hide_password=False),
+        preparation_model_policy_file=tmp_path / "missing.json",
+    )
+    monkeypatch.setattr(main, "load_or_create_local_auth_secret", lambda _: b"synthetic" * 4)
+    headers = {**authenticate_as(identity), "Origin": "http://127.0.0.1:3000"}
+    path = f"/v1/interview-preparation-plans/{draft['id']}/research-plan"
+    body = {"digest": draft["digest"]}
+    with TestClient(main.create_app(settings), base_url="http://127.0.0.1:8000") as client:
+        unavailable = client.post(path, headers=headers, json=body)
+        assert unavailable.status_code == 503
+        assert unavailable.json()["error"]["code"] == "PREPARATION_MODEL_UNAVAILABLE"
+        body["use_model"] = False
+        missing = client.post(path, headers=headers, json=body)
+        assert missing.status_code == 422
+        assert missing.json()["error"]["code"] == "NO_RELEVANT_PUBLISHED_SOURCE"
+        source(db, identity, artifact)
+        converted = client.post(path, headers=headers, json=body)
+        assert converted.status_code == 201
+        plan = converted.json()
+        assert plan["snapshot"]["schema_version"] == "profile-plan-v1"
+        assert client.post(path, headers=headers, json=body).json() == plan
+        assert outbox_count(db, plan) == 0
+        approved = client.post(
+            f"/v1/research-tasks/{plan['task_id']}/plan/decision",
+            json={"revision": 1, "digest": plan["digest"], "decision": "confirmed"},
+            headers=headers,
+        )
+        assert approved.status_code == 200
+        assert outbox_count(db, plan) == 1
+
+
 def test_conversion_is_atomic_concurrent_idempotent_and_confirmed_once(db, artifact):
     identity, draft = preparation(db)
     published, snapshot, _ = source(db, identity, artifact)
@@ -677,6 +717,34 @@ def test_source_selection_rejects_generic_overlap_for_another_technical_topic(db
             {"title": "LangGraph engineer", "description": "Workflow development and automation"},
         )
         assert len(urls) == 1
+
+
+def test_preparation_can_use_published_sources_without_reusing_saved_sources(db, artifact):
+    from cr_core.preferences import SavePreferences, save_preferences
+
+    identity = new_identity(db)
+    save_preferences(
+        db.app, identity, SavePreferences(expected_revision=0, use_saved_sources=False)
+    )
+    identity, draft = preparation(db, identity)
+    pinned, snapshot, store = source(db, identity, artifact)
+    save_resource(
+        db.app,
+        identity,
+        uuid4(),
+        SaveResource(
+            expected_revision=0,
+            title="Saved checkpoint",
+            url=snapshot.metadata.request_url,
+            source_id=pinned.source_id,
+            source_version_id=pinned.source_version_id,
+        ),
+    )
+    with pytest.raises(PreparationPlanError, match="no_relevant_published_source"):
+        convert(db, identity, draft)
+    other, _, _ = source(db, identity, artifact, store=store, path="other.md")
+    frozen = convert(db, identity, draft)["snapshot"]
+    assert frozen["preparation"]["source_version_ids"] == [str(other.source_version_id)]
 
 
 def test_preparation_prefers_the_version_saved_by_the_current_owner(db, artifact):
@@ -1250,14 +1318,29 @@ def test_preparation_context_is_original_owner_scoped_and_digest_bound(db, artif
                 load_preparation_context(session, identity, changed)
 
 
-def test_interview_expression_read_uses_the_frozen_profile_and_owner(db, artifact):
+@pytest.mark.parametrize("use_background", [True, False])
+def test_interview_expression_read_uses_the_frozen_profile_and_owner(db, artifact, use_background):
+    from cr_core.preferences import SavePreferences, save_preferences
     from cr_core.research.preparation_context import load_preparation_context, preparation_body
     from cr_core.research.report import load_interview_expressions
     from cr_core.tenancy import workspace_session
 
-    identity, draft = preparation(db)
+    identity = new_identity(db)
+    save_preferences(
+        db.app,
+        identity,
+        SavePreferences(expected_revision=0, use_personal_background=use_background),
+    )
+    identity, draft = preparation(db, identity)
     source(db, identity, artifact)
     task = convert(db, identity, draft)
+    if not use_background:
+        assert all(
+            item["status"] == "not_mentioned" and not item["related_background"]
+            for item in draft["snapshot"]["preparation_focus"]
+        )
+        assert "开发 LangGraph 应用" not in str(task["snapshot"])
+        assert task["snapshot"]["request"]["profile"][0]["evidence_status"] == "insufficient"
     decide_plan(db.app, identity, UUID(task["task_id"]), 1, task["digest"], "confirmed")
     plan = PlanSnapshot.model_validate(task["snapshot"])
     with workspace_session(db.app, identity, read_only=True) as session:
@@ -1279,7 +1362,10 @@ def test_interview_expression_read_uses_the_frozen_profile_and_owner(db, artifac
     }
     expressions = load_interview_expressions(db.app, identity, report)
     assert expressions["role_title"] == "LangGraph 应用工程师"
-    assert expressions["outlines"][0]["source"]["excerpt"] == "开发 LangGraph 应用"
+    if use_background:
+        assert expressions["outlines"][0]["source"]["excerpt"] == "开发 LangGraph 应用"
+    else:
+        assert all("source" not in item for item in expressions["outlines"])
     assert expressions["outlines"][2]["requirement"]["line"] == 1
     assert load_interview_expressions(db.app, new_identity(db), report) is None
 

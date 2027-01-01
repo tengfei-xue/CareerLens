@@ -77,3 +77,17 @@ def test_compose_and_image_inventory_have_no_managed_minio():
     assert "local-storage" not in content
     assert '"check-storage"' in content
     assert '"init-storage"' not in content
+
+
+@pytest.mark.parametrize("version", [None, "synthetic-version"])
+def test_storage_probe_cleans_up_its_object_on_read_failure(version):
+    client = Mock()
+    client.put_object.return_value = {"VersionId": version}
+    client.get_object.side_effect = TimeoutError
+    with pytest.raises(TimeoutError):
+        script("runtime_checks").storage_roundtrip(client, "test-bucket")
+    target = {"Bucket": "test-bucket", "Key": client.put_object.call_args.kwargs["Key"]}
+    if version:
+        target["VersionId"] = version
+    client.get_object.assert_called_once_with(**target)
+    client.delete_object.assert_called_once_with(**target)

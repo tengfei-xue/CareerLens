@@ -5,7 +5,7 @@ from uuid import uuid4
 
 import pytest
 from cr_core.operations import get_operations_access, get_operations_snapshot
-from cr_core.research.tasks import create_task
+from cr_core.research.tasks import create_task, request_cancel, request_pause, resume_task
 from cr_core.tenancy import WorkspaceContext
 from sqlalchemy import event, text
 from test_database import db as db
@@ -128,6 +128,14 @@ def test_outbox_partitions_and_empty_snapshot_are_truthful(db):
     result = get_operations_snapshot(db.app, identity)
     assert result["tasks"] == {"total": 0, "counts": {}}
     assert result["outbox"]["oldest_pending_at"] is None
+    task = seed_task(db, identity)
+    request_pause(db.app, identity, task.task_id)
+    assert get_operations_snapshot(db.app, identity)["outbox"]["pending"] == 0
+    resume_task(db.app, identity, task.task_id)
+    assert get_operations_snapshot(db.app, identity)["outbox"]["pending"] == 1
+    request_cancel(db.app, identity, task.task_id)
+    empty = get_operations_snapshot(db.app, identity)["outbox"]
+    assert empty["pending"] == empty["oldest_pending_wait_seconds"] == 0
     tasks = [seed_task(db, identity) for _ in range(5)]
     with db.owner.begin() as connection:
         for index, handle in enumerate(tasks):

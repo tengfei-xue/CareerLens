@@ -228,6 +228,7 @@ def create_account_router(
         ):
             return error(request, 400, "INVALID_CURRENT_PASSWORD", "当前密码不正确")
         try:
+            value = await run_in_threadpool(get_account_settings, engine, identity)
             new_password_hash = await run_in_threadpool(hash_password, payload.new_password)
             outcome, new_version = await run_in_threadpool(
                 change_local_password,
@@ -258,12 +259,17 @@ def create_account_router(
                 username=auth_session.username,
             )
         except (RedisError, RuntimeError):
-            return error(request, 503, "AUTH_UNAVAILABLE", "认证服务暂时不可用")
-        value = await run_in_threadpool(get_account_settings, engine, identity)
-        response = JSONResponse(content=account_settings_view(value))
+            logger.warning("password_changed_session_unavailable")
+            token = None
+        response = JSONResponse(
+            content={**account_settings_view(value), "session_created": token is not None}
+        )
         session_cookie, cookie_options = request_cookie_config(
             request.url.scheme, request.url.hostname or ""
         )
+        if token is None:
+            response.delete_cookie(session_cookie, **cookie_options)
+            return response
         max_age = auth_session.cookie_max_age
         if max_age is not None:
             response.set_cookie(session_cookie, token, max_age=max_age, **cookie_options)

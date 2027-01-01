@@ -8,5 +8,6 @@ class ResearchTaskError(Exception):
 
 
 class FencedRunError(ResearchTaskError):
-    def __init__(self):
+    def __init__(self, *, retryable: bool = True):
         super().__init__("run_fenced")
+        self.retryable = retryable

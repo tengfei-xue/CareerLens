@@ -6,11 +6,42 @@ Existing role credentials are verified, never reset. No database is dropped.
 
 from alembic import command
 from alembic.config import Config
+from alembic.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from cr_core.config import get_settings
 from cr_core.database import create_migration_engine
 from cr_core.tenancy import require_application_role
 from sqlalchemy import create_engine, text
-from sqlalchemy.engine import make_url
+from sqlalchemy.engine import Connection, make_url
+
+
+def ensure_legacy_provisioner(conn: Connection, config: Config, target: str) -> None:
+    # The role is required for historical migrations, then removed by 0110.
+    # Repeated bootstrap on a newer schema must not recreate it cluster-wide.
+    current = MigrationContext.configure(conn).get_current_revision()
+    pending = ScriptDirectory.from_config(config).iterate_revisions(target, current or "base")
+    if not any(step.revision == "0063_oidc_identity_provisioning" for step in pending):
+        return
+    if not conn.scalar(text("SELECT 1 FROM pg_roles WHERE rolname='cr_identity_provisioner'")):
+        conn.exec_driver_sql(
+            "CREATE ROLE cr_identity_provisioner NOLOGIN NOINHERIT NOSUPERUSER "
+            "NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
+        )
+    if not conn.scalar(
+        text("""
+        SELECT NOT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolbypassrls
+            AND NOT rolcreatedb AND NOT rolcreaterole AND NOT rolreplication
+            AND NOT EXISTS (SELECT 1 FROM pg_auth_members WHERE member=r.oid OR roleid=r.oid)
+            AND NOT EXISTS (SELECT 1 FROM pg_database WHERE datdba=r.oid)
+            AND NOT EXISTS (SELECT 1 FROM pg_namespace WHERE nspowner=r.oid)
+            AND NOT EXISTS (SELECT 1 FROM pg_class WHERE relowner=r.oid)
+            AND NOT EXISTS (SELECT 1 FROM pg_namespace
+                WHERE oid<>pg_my_temp_schema() AND has_schema_privilege(r.oid,oid,'CREATE'))
+            AND NOT has_database_privilege(r.oid,current_database(),'CREATE')
+        FROM pg_roles r WHERE rolname='cr_identity_provisioner'
+    """)
+    ):
+        raise RuntimeError("Existing identity provisioner has incompatible privileges")
 
 
 def bootstrap(settings):
@@ -30,6 +61,7 @@ def bootstrap(settings):
         admin_url.database,
     ):
         raise RuntimeError("Application and migration URLs must target the same database endpoint")
+    config = Config("alembic.ini")
     engine = create_migration_engine(settings)
     try:
         with engine.begin() as conn:
@@ -63,32 +95,6 @@ def bootstrap(settings):
                         "NOREPLICATION NOBYPASSRLS PASSWORD {}"
                     ).format(sql.Literal(app_url.password))
                 )
-            # Historical migrations still pass through the OIDC provisioning
-            # contract before 0110 removes it. Fresh installs therefore need
-            # this restricted bootstrap role even though the current runtime
-            # no longer provisions OIDC identities.
-            if not conn.scalar(
-                text("SELECT 1 FROM pg_roles WHERE rolname='cr_identity_provisioner'")
-            ):
-                conn.exec_driver_sql(
-                    "CREATE ROLE cr_identity_provisioner NOLOGIN NOINHERIT NOSUPERUSER "
-                    "NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
-                )
-            if not conn.scalar(
-                text("""
-                SELECT NOT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolbypassrls
-                    AND NOT rolcreatedb AND NOT rolcreaterole AND NOT rolreplication
-                    AND NOT EXISTS (SELECT 1 FROM pg_auth_members WHERE member=r.oid OR roleid=r.oid)
-                    AND NOT EXISTS (SELECT 1 FROM pg_database WHERE datdba=r.oid)
-                    AND NOT EXISTS (SELECT 1 FROM pg_namespace WHERE nspowner=r.oid)
-                    AND NOT EXISTS (SELECT 1 FROM pg_class WHERE relowner=r.oid)
-                    AND NOT EXISTS (SELECT 1 FROM pg_namespace
-                        WHERE oid<>pg_my_temp_schema() AND has_schema_privilege(r.oid,oid,'CREATE'))
-                    AND NOT has_database_privilege(r.oid,current_database(),'CREATE')
-                FROM pg_roles r WHERE rolname='cr_identity_provisioner'
-            """)
-            ):
-                raise RuntimeError("Existing identity provisioner has incompatible privileges")
             # NOLOGIN function identity only; no membership is ever granted to cr_app.
             if not conn.scalar(
                 text("SELECT 1 FROM pg_roles WHERE rolname='cr_model_ledger_executor'")
@@ -246,8 +252,8 @@ def bootstrap(settings):
                 + admin_url.database.replace('"', '""')
                 + '" FROM PUBLIC'
             )
-            config = Config("alembic.ini")
             config.attributes["connection"] = conn
+            ensure_legacy_provisioner(conn, config, "head")
             command.upgrade(config, "head")
             diagnostic_config = Config()
             with open("diagnostic-alembic.ini", encoding="utf-8") as diagnostic_ini:

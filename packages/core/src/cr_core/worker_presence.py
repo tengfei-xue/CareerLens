@@ -1,5 +1,6 @@
 """Ephemeral broker-level presence, independent of task leases or task success."""
 
+from hashlib import sha256
 from typing import Literal
 
 from redis import Redis
@@ -23,19 +24,28 @@ def presence_client(url: str) -> Redis:
     )
 
 
-def publish_presence(client: Redis, *, key_prefix: str = "") -> bool:
+def _marker(worker_name: str | None) -> str:
+    if worker_name is None:
+        return PRESENCE_KEY
+    return "cr:operations:consumer:v1:" + sha256(worker_name.encode()).hexdigest()
+
+
+def publish_presence(
+    client: Redis, *, key_prefix: str = "", worker_name: str | None = None
+) -> bool:
     """One expiring anonymous marker; failure must not stop task consumption."""
     try:
-        return client.set(key_prefix + PRESENCE_KEY, b"1", ex=PRESENCE_TTL_SECONDS) is True
+        return client.set(key_prefix + _marker(worker_name), b"1", ex=PRESENCE_TTL_SECONDS) is True
     except RedisError:
         return False
 
 
-def read_worker_presence(url: str) -> WorkerPresence:
+def read_worker_presence(url: str, *, worker_name: str | None = None) -> WorkerPresence:
     """No key scanning, worker names, task payloads, retries or control broadcast."""
     try:
         with presence_client(url) as client, client.pipeline(transaction=True) as pipe:
-            value, ttl = pipe.get(PRESENCE_KEY).pttl(PRESENCE_KEY).execute()
+            key = _marker(worker_name)
+            value, ttl = pipe.get(key).pttl(key).execute()
         if value is None and ttl == -2:
             return "offline"
         if value == b"1" and 0 < ttl <= PRESENCE_TTL_SECONDS * 1000:

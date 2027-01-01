@@ -23,7 +23,7 @@ from cr_core.research.outbox import (
     submit_outbox,
 )
 from cr_core.research.planning import execution_plan
-from cr_core.research.status import task_lifecycle
+from cr_core.research.status import TERMINAL_STATUSES, task_lifecycle
 from cr_core.sources.acquire import normalize_public_markdown_urls
 from cr_core.sources.snapshot import SourceError
 from cr_core.tenancy import WorkspaceContext, workspace_session
@@ -302,7 +302,7 @@ def get_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> dict:
                                   OR operation.result_json IS NOT NULL
                                   OR operation.result_sha256 IS NOT NULL))
                        AS retry_operation,
-                   EXISTS (SELECT 1 FROM research_outbox_events pending
+                   EXISTS (SELECT 1 FROM cr_current_research_outbox pending
                            WHERE pending.workspace_id=t.workspace_id AND pending.run_id=r.id
                              AND pending.published_at IS NULL) AS retry_pending_outbox,
                    EXISTS (SELECT 1 FROM task_user_questions answer
@@ -326,7 +326,7 @@ def get_task(engine: Engine, identity: WorkspaceContext, task_id: UUID) -> dict:
                         WHERE e.workspace_id=o.workspace_id AND e.task_id=o.task_id
                           AND e.run_id=o.run_id AND e.event_type='resumed'
                           AND e.payload=jsonb_build_object('event_id',o.id,'delivery_no',o.delivery_no))) AS recovery_last_attempt_at,
-                   EXISTS (SELECT 1 FROM research_outbox_events o
+                   EXISTS (SELECT 1 FROM cr_current_research_outbox o
                           WHERE o.workspace_id=t.workspace_id AND o.run_id=r.id
                             AND o.event_type='research.run.delivery' AND o.published_at IS NULL) AS recovery_pending,
                    EXISTS (SELECT 1 FROM tool_operations operation
@@ -537,7 +537,7 @@ def retry_failed_task(
             SELECT EXISTS(SELECT 1 FROM research_reports
                 WHERE workspace_id=:workspace AND task_id=:task AND run_id=:run)
                 OR EXISTS(SELECT 1 FROM tool_operations WHERE workspace_id=:workspace AND run_id=:run)
-                OR EXISTS(SELECT 1 FROM research_outbox_events
+                OR EXISTS(SELECT 1 FROM cr_current_research_outbox
                     WHERE workspace_id=:workspace AND run_id=:run AND published_at IS NULL)
             """),
             {"workspace": identity.workspace_id, "task": task_id, "run": expected_run_id},
@@ -1355,7 +1355,7 @@ def fail_expired_run(
         if expected_delivery_no is not None:
             latest_delivery_no = session.execute(
                 text(
-                    "SELECT coalesce(max(delivery_no),0) FROM research_outbox_events "
+                    "SELECT coalesce(max(delivery_no),0) FROM cr_current_research_outbox "
                     "WHERE workspace_id=:workspace AND run_id=:run "
                     "AND event_type='research.run.delivery'"
                 ),
@@ -1622,7 +1622,7 @@ def schedule_expired_research_deliveries(
                       WHERE o.workspace_id=r.workspace_id AND o.run_id=r.id
                         AND o.event_type IN ('research.run','research.run.delivery')
                       ORDER BY o.delivery_no DESC LIMIT 1)<=now()-interval '5 minutes'
-                  AND NOT EXISTS (SELECT 1 FROM public.research_outbox_events o
+                  AND NOT EXISTS (SELECT 1 FROM public.cr_current_research_outbox o
                       WHERE o.workspace_id=r.workspace_id AND o.run_id=r.id
                         AND o.event_type='research.run.delivery' AND o.published_at IS NULL)
                   AND NOT EXISTS (SELECT 1 FROM public.research_task_events e
@@ -1857,7 +1857,7 @@ def claim_run(
             text("""
             SELECT t.cancel_requested,t.pause_requested,
                 t.model_ledger_required task_model,r.model_ledger_required run_model,
-                r.graph_version,r.input_snapshot,r.status run_status,r.resume_no
+                r.graph_version,r.input_snapshot,r.status run_status,r.resume_no,r.generation
             FROM research_tasks t JOIN research_runs r
               ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id
             WHERE t.workspace_id=:workspace AND t.current_run_id=:run
@@ -1871,18 +1871,23 @@ def claim_run(
                 "task": expected_task_id,
             },
         ).one_or_none()
-        if task is None or task.resume_no != expected_resume_no:
-            raise FencedRunError()
+        if (
+            task is None
+            or task.resume_no != expected_resume_no
+            or (expected_generation is not None and task.generation != expected_generation)
+            or task.run_status in TERMINAL_STATUSES
+        ):
+            raise FencedRunError(retryable=False)
         latest_delivery_no = session.execute(
             text(
-                "SELECT coalesce(max(delivery_no),0) FROM research_outbox_events "
+                "SELECT coalesce(max(delivery_no),0) FROM cr_current_research_outbox "
                 "WHERE workspace_id=:workspace AND run_id=:run "
                 "AND event_type='research.run.delivery'"
             ),
             {"workspace": identity.workspace_id, "run": run_id},
         ).scalar_one()
         if latest_delivery_no != expected_delivery_no:
-            raise FencedRunError()
+            raise FencedRunError(retryable=False)
         if task.input_snapshot.get("schema_version") == "profile-plan-v2":
             if task.input_snapshot.get("plan", {}).get("status") != "confirmed":
                 raise ResearchTaskError("plan_not_confirmed")

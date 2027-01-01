@@ -276,6 +276,7 @@ def test_bootstrap_repeat_metadata_and_restricted_executor(db):
     bootstrap(settings)
     bootstrap(settings)
     with db.owner.connect() as conn:
+        assert conn.scalar(text("SELECT to_regrole('cr_identity_provisioner') IS NULL"))
         assert compare_metadata(MigrationContext.configure(conn), Base.metadata) == []
         row = conn.execute(
             text("""SELECT rolcanlogin,rolinherit,rolsuper,rolbypassrls,

@@ -176,13 +176,14 @@ def _snapshot(
     }
     if snapshot["privacy"]["use_personal_background"] is False:
         for item in preparation_focus_items:
+            item["status"] = "not_mentioned"
             item["related_background"] = []
 
     if decisions is not None:
         snapshot["schema_version"] = "interview-preparation-plan-v2"
         snapshot["decisions_sha256"] = decisions["sha256"]
         for item, decision in zip(preparation_focus_items, decisions["items"], strict=True):
-            if decision["is_current"]:
+            if snapshot["privacy"]["use_personal_background"] and decision["is_current"]:
                 item["self_report_status"] = decision["status"]
                 if decision["status"] in {"has_experience", "no_experience"}:
                     item["skip_background_question"] = True

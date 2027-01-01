@@ -172,6 +172,7 @@ def test_policy_loads_only_known_versioned_artifacts(tmp_path, model_config, mon
 def test_api_uses_policy_and_rejects_browser_config(tmp_path, monkeypatch, local_headers, registry):
     from cr_api import main
 
+    monkeypatch.setattr("cr_core.preparation_model_policy.active_model_provider", lambda *_: None)
     expected_config = active_config(config)
     path, value = policy_file(tmp_path, lambda: expected_config)
     install_policy(monkeypatch, path)
@@ -390,14 +391,21 @@ def _new_identity(db):
 
 
 @pytest.mark.integration
-def test_effective_policy_provisions_and_reuses_byok_account(db, tmp_path, monkeypatch):
+@pytest.mark.parametrize("automatic_key", [False, True])
+def test_effective_policy_provisions_and_reuses_byok_account(
+    db, tmp_path, monkeypatch, automatic_key
+):
+    identity = _new_identity(db)
     template_account = _insert_template_account(
         db, db.b.w, db.b.u, provider="qiniu", model="deepseek/deepseek-v4.1-flash-1017"
     )
     settings = _byok_settings(db, tmp_path, template_account, monkeypatch)
-    _enable_custom_provider(db, settings, db.a.context)
+    if automatic_key:
+        monkeypatch.setattr("cr_core.model_credentials._key_file_path", lambda: tmp_path / "master")
+        settings = settings.model_copy(update={"model_credential_key": None})
+    _enable_custom_provider(db, settings, identity)
 
-    policy = load_effective_preparation_model_policy(db.app, db.a.context, settings)
+    policy = load_effective_preparation_model_policy(db.app, identity, settings)
     assert policy is not None
     assert policy.config.provider == "custom"
     assert policy.config.model == "byok-openai-compatible"
@@ -419,13 +427,13 @@ def test_effective_policy_provisions_and_reuses_byok_account(db, tmp_path, monke
         )
     assert row["provider"] == "custom"
     assert row["model"] == "byok-openai-compatible"
-    assert row["workspace_id"] == db.a.w
-    assert row["owner_actor_id"] == db.a.u
+    assert row["workspace_id"] == identity.workspace_id
+    assert row["owner_actor_id"] == identity.actor_id
     assert row["enabled"] is True
     assert row["blocked"] is False
 
     # A second resolution reuses the provisioned account instead of cloning again.
-    again = load_effective_preparation_model_policy(db.app, db.a.context, settings)
+    again = load_effective_preparation_model_policy(db.app, identity, settings)
     assert again is not None
     assert again.account_id == account_id
 

@@ -1,3 +1,4 @@
+import { validContextPrivacy, type ContextPrivacyPreferences } from "./preferences-api.ts";
 import { API_CREDENTIALS, API_ORIGIN } from "./api-credentials.ts";
 import type { MemoryReference } from "./memory-api.ts";
 import type { ProfileFact } from "./research-api.ts";
@@ -355,6 +356,7 @@ export type PreparationPlanReceipt = {
     decisions_sha256?: string;
     role: { id: string; revision: number; sha256: string; title: string; company: string | null; description: string };
     profile: { version_id: string; revision: number; sha256: string };
+    privacy?: ContextPrivacyPreferences;
     preparation_focus: Array<{
       line: number; role_requirement: string; status: "related_background" | "not_mentioned";
       self_report_status?: RequirementDecisionStatus;
@@ -458,6 +460,7 @@ function preparationPlan(value: unknown): PreparationPlanReceipt {
       !(role.company === null || typeof role.company === "string" && role.company.length <= 120) ||
       typeof profile.version_id !== "string" || !UUID.test(profile.version_id) || !revision(profile.revision) ||
       typeof profile.sha256 !== "string" || !SHA256.test(profile.sha256) ||
+      (snapshot.privacy !== undefined && !validContextPrivacy(snapshot.privacy)) ||
       !Array.isArray(snapshot.preparation_focus) ||
       !Array.isArray(snapshot.deliverables) || snapshot.deliverables.length < 1 || snapshot.deliverables.length > 3 ||
       new Set(snapshot.deliverables).size !== snapshot.deliverables.length ||
@@ -467,13 +470,19 @@ function preparationPlan(value: unknown): PreparationPlanReceipt {
       generation.external_processing !== false || generation.interpretation !== "not_mentioned_means_unknown") {
     throw new Error("面试准备草案回执格式无法识别");
   }
+  const hideBackground = snapshot.privacy?.use_personal_background === false;
   snapshot.preparation_focus.forEach((raw, index) => {
     const item = record(raw);
+    // Earlier private drafts cleared the links but retained their old match status.
+    if (hideBackground && item.status === "related_background" && Array.isArray(item.related_background) && !item.related_background.length) {
+      item.status = "not_mentioned";
+    }
     if (item.line !== index + 1 || !nonempty(item.role_requirement, 12000) ||
         !["related_background", "not_mentioned"].includes(String(item.status)) ||
         (item.self_report_status !== undefined && (snapshot.schema_version !== "interview-preparation-plan-v2" ||
           typeof item.self_report_status !== "string" || !REQUIREMENT_DECISION_STATUSES.includes(item.self_report_status))) ||
         !Array.isArray(item.related_background) ||
+        (hideBackground && item.related_background.length > 0) ||
         (item.status === "related_background") !== (item.related_background.length > 0)) {
       throw new Error("面试准备重点格式无法识别");
     }
@@ -483,7 +492,7 @@ function preparationPlan(value: unknown): PreparationPlanReceipt {
     });
   });
   if (snapshot.memory_selection !== undefined && (
-    !validPreparationMemoryReferences(snapshot.memory_selection) || !snapshot.memory_selection.every((raw) => {
+    hideBackground || !validPreparationMemoryReferences(snapshot.memory_selection) || !snapshot.memory_selection.every((raw) => {
       const item = record(raw);
       return nonempty(item.statement, 1000) && [...item.statement].length <= 500 &&
         (item.evidence_status === "self_reported" || item.evidence_status === "insufficient") &&
@@ -516,7 +525,7 @@ export async function createPreparationPlan(input: CreatePreparationPlanInput): 
       snapshot.decisions_sha256 !== input.decisions_sha256 ||
       snapshot.followup_task_id !== input.followup_task_id ||
       JSON.stringify((snapshot.followup_answers ?? []).map(({ line, answer }) => ({ line, answer }))) !== JSON.stringify(input.followup_answers ?? []) ||
-      JSON.stringify(preparationMemoryReferences(snapshot.memory_selection)) !== JSON.stringify((input.memory_references ?? []).map(({ id, revision }) => ({ id, revision }))) ||
+      JSON.stringify(preparationMemoryReferences(snapshot.memory_selection)) !== JSON.stringify((snapshot.privacy?.use_personal_background === false ? [] : input.memory_references ?? []).map(({ id, revision }) => ({ id, revision }))) ||
       JSON.stringify(snapshot.deliverables) !== JSON.stringify(input.deliverables)) {
     throw new PreparationPlanError("面试准备草案版本与本次设置不一致");
   }

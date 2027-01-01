@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { API_CREDENTIALS } from "../../lib/api-credentials";
 import { redirectToLogin } from "../../lib/login-redirect";
 import { OperationsApiError } from "../../lib/operations-api";
@@ -15,22 +15,28 @@ export type GateState = "checking" | "signed_in" | "signed_out" | "error";
    导航里有哪些入口。闸门只在内容区生效，外壳照常渲染。 */
 export function useWorkspaceGate(): [GateState, () => void] {
   const [state, setState] = useState<GateState>(sessionAuth ? "checking" : "signed_in");
+  const generation = useRef(0);
   const check = useCallback(() => {
     if (!sessionAuth) return;
+    const request = ++generation.current;
     // 上次确认过登录状态就直接把页面画出来，同时在后台重新确认；
     // 从没确认过才让内容区等一下。
     const known = readWorkspaceAccess() !== null;
     setState(known ? "signed_in" : "checking");
     void confirmWorkspaceAccess()
-      .then(() => setState("signed_in"))
+      .then(() => { if (generation.current === request) setState("signed_in"); })
       .catch((error: unknown) => {
+        if (generation.current !== request) return;
         if (error instanceof OperationsApiError && error.status === 401) { setState("signed_out"); redirectToLogin(); }
         else if (error instanceof OperationsApiError && error.status === 403) setState("signed_in");
         // 已经画出来的页面不因为一次网络抖动被整片换成报错；只有后端明确说未登录才切回去。
         else setState(known ? "signed_in" : "error");
       });
   }, []);
-  useEffect(() => { check(); }, [check]);
+  useEffect(() => {
+    check();
+    return () => { generation.current += 1; };
+  }, [check]);
   useEffect(() => subscribeSessionExpired(() => {
     resetWorkspaceAccess();
     check();

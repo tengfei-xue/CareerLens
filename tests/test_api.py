@@ -2100,9 +2100,6 @@ def test_shared_plan_write_route_dispatches_v2_and_confirms_after_follow_up(
     path, policy = policy_file(tmp_path, lambda: model_config)
     policy["account_id"] = str(account_id)
     path.write_text(json.dumps(policy), encoding="utf-8")
-    from cr_core import preparation_model_policy
-
-    monkeypatch.setattr(preparation_model_policy, "PREPARATION_MODEL_POLICY_FILE", str(path))
     settings = research_settings(
         database_url=db.app.url.render_as_string(hide_password=False),
         research_workspace_id=str(db.a.w),

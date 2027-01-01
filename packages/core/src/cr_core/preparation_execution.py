@@ -43,6 +43,7 @@ from cr_core.tenancy import WorkspaceContext, workspace_session
 class ConvertPreparationPlan(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
     digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+    use_model: bool = True
 
 
 class PreparationSourceMissing(PreparationPlanError):
@@ -51,7 +52,7 @@ class PreparationSourceMissing(PreparationPlanError):
         self.topic = topic
 
 
-def _select_sources(session, identity, role, *, allow_fallback=False):
+def _select_sources(session, identity, role, *, allow_fallback=False, use_saved_sources=True):
     # Role terms admit candidates; unrelated profile interests cannot supply sources.
     from cr_core.research.model_preparation import text_supports_requirement
 
@@ -106,6 +107,9 @@ def _select_sources(session, identity, role, *, allow_fallback=False):
         JOIN chunks c ON c.workspace_id=v.workspace_id AND c.source_version_id=v.id
         WHERE s.workspace_id=:w AND s.status='active' AND s.kind='repository'
           AND s.access_scope='workspace' AND v.index_status='ready'
+          AND (:use_saved_sources OR NOT EXISTS (
+              SELECT 1 FROM pinned excluded WHERE excluded.source_id=s.id
+          ))
           AND (v.id=s.active_version_id OR pinned.source_version_id IS NOT NULL)
           AND v.published_at IS NOT NULL AND v.storage_format='sha256-v1'
           AND (v.index_config_version LIKE 'markdown-keyword-v1:%'
@@ -114,7 +118,12 @@ def _select_sources(session, identity, role, *, allow_fallback=False):
           AND c.tsvector @@ to_tsquery('simple',:query)
         ORDER BY saved DESC,rank DESC,s.id,v.id,c.ordinal,c.id LIMIT 400
         """),
-        {"w": identity.workspace_id, "actor": identity.actor_id, "query": expression},
+        {
+            "w": identity.workspace_id,
+            "actor": identity.actor_id,
+            "query": expression,
+            "use_saved_sources": use_saved_sources,
+        },
     ).mappings()
     documents: dict[tuple[str, UUID], dict] = {}
     published_urls: set[str] = set()
@@ -416,12 +425,15 @@ def convert_preparation_plan(
                 for reference, copy in zip(references, memory, strict=True)
             ] != saved["memory_selection"]:
                 raise MemoryError("memory_selection_stale")
-        if use_saved_sources:
-            urls, versions = _select_sources(
-                session, identity, saved["role"], allow_fallback=allow_source_fallback
-            )
-        else:
-            urls, versions = [], []
+        urls, versions = _select_sources(
+            session,
+            identity,
+            saved["role"],
+            allow_fallback=allow_source_fallback,
+            use_saved_sources=use_saved_sources,
+        )
+        if not versions:
+            raise PreparationPlanError("no_relevant_published_source")
         supplements = [
             {
                 "statement": f"岗位要求第 {answer['line']} 项的经历补充：{answer['answer']}",
@@ -442,8 +454,15 @@ def convert_preparation_plan(
                     saved["role"]["description"],
                     capacity=12 - len(memory) - len(supplements),
                 )
-            else:
+            elif supplements:
                 facts, total_fragments = [], 0
+            else:
+                # The execution contract requires an evidence assessment even
+                # when the user chose to provide no personal evidence.
+                facts = [
+                    {"statement": "本次未使用已保存的个人背景。", "evidence_status": "insufficient"}
+                ]
+                total_fragments = 1
             goal = f"围绕 {saved['role']['title']} 整理本次面试准备内容"
             if saved.get("focus"):
                 goal += f"；本次重点：{saved['focus']}"

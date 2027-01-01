@@ -20,11 +20,13 @@ from cr_core.research.tasks import (
     create_task,
     dispatch_one,
     fail_expired_run,
+    get_task,
     mark_run_finished,
     release_outbox,
     request_cancel,
     request_pause,
     resume_task,
+    retry_failed_task,
     submit_outbox,
 )
 from cr_core.tenancy import WorkspaceContext, workspace_session
@@ -719,14 +721,7 @@ def test_resume_supersedes_unpublished_initial_message(db):
 def test_real_worker_fences_stale_delivery_epoch_and_accepts_current_epoch(db, monkeypatch):
     run = create_task(db.app, db.a.context, "synthetic delivery epoch worker")
     delivery_id = uuid4()
-    with db.owner.begin() as conn:
-        conn.execute(
-            text(
-                "UPDATE research_outbox_events SET published_at=now() "
-                "WHERE workspace_id=:workspace AND published_at IS NULL"
-            ),
-            {"workspace": db.a.w},
-        )
+    publish_initial_message(db, run)
     with workspace_session(db.app, db.a.context) as session:
         session.execute(
             text(
@@ -760,7 +755,8 @@ def test_real_worker_fences_stale_delivery_epoch_and_accepts_current_epoch(db, m
                 "run": run.run_id,
             },
         )
-    claim = claim_outbox(db.app, db.a.context, "delivery-worker-dispatcher")
+    with isolated_pending_outbox(db, run):
+        claim = claim_outbox(db.app, db.a.context, "delivery-worker-dispatcher")
     assert claim is not None and claim.delivery_no == 1
     assert claim.payload["delivery_no"] == 1
     entry = worker_entry(db, monkeypatch)
@@ -849,10 +845,10 @@ def queued_unleased_confirmed_run(db, run):
             ),
             {"workspace": db.a.w, "task": run.task_id},
         )
-    assert submit_one_research_run(db, run) is not None
+    assert publish_initial_message(db, run) is not None
 
 
-def submit_one_research_run(db, run):
+def publish_initial_message(db, run):
     with isolated_pending_outbox(db, run):
         claim = claim_outbox(db.app, db.a.context, "initial-dispatcher")
         assert claim is not None and claim.run_id == run.run_id
@@ -960,6 +956,96 @@ def test_concurrent_redispatchers_send_the_model_message_once(db, monkeypatch):
     assert len(sent) == 1
 
 
+def test_publish_resume_after_pause_delivery_reuses_result_and_fences_old_epoch(db, monkeypatch):
+    run, prepared, transport = succeeded_unpublished_run(db)
+    identity = db.a.context
+    publish_initial_message(db, run)
+    entry = worker_entry(db, monkeypatch)
+    sent = []
+    with isolated_pending_outbox(db, run):
+        for epoch in (1, 2):
+            request_pause(db.app, identity, run.task_id)
+            mark_run_finished(db.app, identity, run.lease, "paused")
+            version = get_task(db.app, identity, run.task_id)["version"]
+            resume_task(db.app, identity, run.task_id, expected_version=version)
+            assert dispatch_one(db.app, identity, sent.append, owner="pause-dispatcher")
+            assert sent[-1]["delivery_no"] == epoch
+            run.lease = entry(sent[-1])
+            stop_model_publish_for_evidence(db.app, identity, run.lease)
+            resume(db, run, uuid4().hex)
+            assert dispatch_one(db.app, identity, sent.append, owner="publish-dispatcher")
+            assert sent[-1]["resume_no"] == epoch
+            with pytest.raises(FencedRunError):
+                entry(sent[-2])
+            run.lease = entry(sent[-1])
+        invoke_publish(db, run, prepared.operation_id)
+    assert get_task(db.app, identity, run.task_id)["status"] == "succeeded"
+    assert transport.posts == 1
+
+
+def test_superseded_unpublished_delivery_is_history_and_does_not_block_retry(db):
+    run = confirmed_run(db)
+    identity = db.a.context
+    publish_initial_message(db, run)
+    for index in range(2):
+        request_pause(db.app, identity, run.task_id)
+        if index == 0:
+            mark_run_finished(db.app, identity, run.lease, "paused")
+        version = get_task(db.app, identity, run.task_id)["version"]
+        resume_task(db.app, identity, run.task_id, expected_version=version)
+    sent = []
+    with isolated_pending_outbox(db, run):
+        assert dispatch_one(db.app, identity, sent.append, owner="latest-dispatcher")
+        assert sent[0]["delivery_no"] == 2
+        assert claim_outbox(db.app, identity, "another-dispatcher") is None
+    lease = claim_run(db.app, identity, run.run_id, "worker", expected_delivery_no=2)
+    mark_run_finished(db.app, identity, lease, "failed", "model_config_mismatch")
+    with db.owner.connect() as conn:
+        rows = conn.execute(
+            text(
+                "SELECT delivery_no,published_at IS NOT NULL FROM research_outbox_events "
+                "WHERE run_id=:run ORDER BY delivery_no"
+            ),
+            {"run": run.run_id},
+        ).all()
+    assert rows == [(0, True), (1, False), (2, True)]
+    failed = get_task(db.app, identity, run.task_id)
+    assert failed["retry_available"]
+    result = retry_failed_task(
+        db.app,
+        identity,
+        run.task_id,
+        expected_version=failed["version"],
+        expected_run_id=run.run_id,
+        request_id=uuid4(),
+    )
+    assert str(result["run_id"]) != str(run.run_id)
+
+
+@pytest.mark.parametrize("acknowledge", [submit_outbox, release_outbox])
+def test_large_attempt_count_saturates_before_exponentiation(db, monkeypatch, acknowledge):
+    run = confirmed_run(db)
+    queued_unleased_confirmed_run(db, run)
+    monkeypatch.setattr("cr_core.research.outbox.LOST_MODEL_MESSAGE_AFTER_SECONDS", 0)
+    with db.owner.begin() as conn:
+        conn.execute(
+            text("UPDATE research_outbox_events SET attempts=100000 WHERE run_id=:r"),
+            {"r": run.run_id},
+        )
+    with isolated_pending_outbox(db, run):
+        claim = claim_outbox(db.app, db.a.context, "old-dispatcher")
+        acknowledge(db.app, db.a.context, claim.event_id, "old-dispatcher")
+    with db.owner.connect() as conn:
+        remaining = conn.scalar(
+            text(
+                "SELECT extract(epoch FROM next_attempt_at-now()) "
+                "FROM research_outbox_events WHERE id=:id"
+            ),
+            {"id": claim.event_id},
+        )
+    assert 3500 < remaining <= 3600
+
+
 def test_leased_confirmed_run_is_not_redispatched(db, monkeypatch):
     run = confirmed_run(db)
     queued_unleased_confirmed_run(db, run)
@@ -997,38 +1083,13 @@ def expire_confirmed_lease(db, run):
 
 @contextmanager
 def isolated_pending_outbox(db, run):
-    """Defer unrelated pending events without publishing or deleting their history."""
+    """Let the real SKIP LOCKED selector skip other runs without rewriting their history."""
     with db.owner.begin() as conn:
-        rows = conn.execute(
-            text(
-                "SELECT id,next_attempt_at FROM research_outbox_events "
-                "WHERE run_id<>:run FOR UPDATE"
-            ),
+        conn.execute(
+            text("SELECT id FROM research_outbox_events WHERE run_id<>:run FOR UPDATE"),
             {"run": run.run_id},
         ).all()
-        conn.execute(
-            text(
-                "UPDATE research_outbox_events SET next_attempt_at=now()+interval '1 day' "
-                "WHERE run_id<>:run"
-            ),
-            {"run": run.run_id},
-        )
-    try:
         yield
-    finally:
-        with db.owner.begin() as conn:
-            for row in rows:
-                conn.execute(
-                    text("UPDATE research_outbox_events SET next_attempt_at=:next WHERE id=:id"),
-                    {"id": row.id, "next": row.next_attempt_at},
-                )
-
-
-def publish_initial_message(db, run):
-    with isolated_pending_outbox(db, run):
-        claim = claim_outbox(db.app, db.a.context, "initial-dispatcher")
-        assert claim is not None and claim.run_id == run.run_id
-        submit_outbox(db.app, db.a.context, claim.event_id, "initial-dispatcher")
 
 
 def initial_event(db, run):

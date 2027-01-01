@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     chat_base_url: str | None = Field(default=None, max_length=2048)
     # 平台默认 Chat 模型服务的 API Key
     chat_api_key: SecretStr | None = None
+    preparation_model_policy_file: Path | None = None
     # 岗位解析限流
     role_parse_rate_limit: int = Field(default=10, ge=1, le=1000)
     # 限流窗口（秒）

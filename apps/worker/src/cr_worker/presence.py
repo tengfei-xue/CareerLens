@@ -22,8 +22,14 @@ class TaskWorkerPresence(bootsteps.StartStopStep):
 
     def publish(self):
         task_consumer = self.consumer.task_consumer
-        if task_consumer and task_consumer.consuming_from(TASK_QUEUE):
+        if not task_consumer:
+            return
+        if task_consumer.consuming_from(TASK_QUEUE):
             publish_presence(self.client, key_prefix=self.key_prefix)
+        if any(task_consumer.consuming_from(queue.name) for queue in task_consumer.queues):
+            publish_presence(
+                self.client, key_prefix=self.key_prefix, worker_name=self.consumer.hostname
+            )
 
     def stop(self, consumer):
         consumer.timer.cancel(self.timer)
@@ -32,3 +38,13 @@ class TaskWorkerPresence(bootsteps.StartStopStep):
         # Graceful and abrupt exits both expire within the same bounded window.
 
     shutdown = stop
+
+
+if __name__ == "__main__":
+    import sys
+
+    from cr_core.config import get_settings
+    from cr_core.worker_presence import read_worker_presence
+
+    url = get_settings().redis_url.get_secret_value()
+    raise SystemExit(0 if read_worker_presence(url, worker_name=sys.argv[1]) == "ready" else 1)

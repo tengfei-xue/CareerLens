@@ -128,18 +128,17 @@ export async function fetchAccountAvatarBlob(): Promise<Blob | null> {
   return response.blob();
 }
 
-/* 后端目前对两种登录方式都明确拒绝改密码（409 并给出原因），前端如实展示原因；
-   接口放开后这里照常返回更新后的账户视图。 */
 export async function changeAccountPassword(
   currentPassword: string,
   newPassword: string,
-): Promise<AccountSettings> {
+): Promise<AccountSettings & { session_created: boolean }> {
   const response = await send("/v1/settings/account/password", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
   });
-  return parseAccount(await response.json());
+  const data = await response.json();
+  return { ...parseAccount(data), session_created: data.session_created !== false };
 }
 
 export async function clearResearchHistory(): Promise<ClearHistoryResult> {

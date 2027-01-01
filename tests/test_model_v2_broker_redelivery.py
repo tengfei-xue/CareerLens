@@ -38,6 +38,7 @@ import pytest
 from broker_test_isolation import broker_client
 from broker_test_isolation import broker_key_prefix as broker_key_prefix
 from cr_core.research.tasks import create_task, get_task
+from cr_worker.results import RESULT_BACKEND
 from sqlalchemy import text
 from test_database import db as db
 
@@ -247,7 +248,7 @@ def test_redelivered_task_after_worker_kill_has_no_duplicated_side_effect(db, br
     producer = Celery(
         "cr-producer",
         broker=broker.url,
-        backend=broker.url,
+        backend=RESULT_BACKEND,
         result_backend_transport_options={
             "global_keyprefix": os.environ["BROKER_E2E_KEY_PREFIX"],
         },
@@ -529,7 +530,7 @@ def test_claimed_run_recovers_through_real_dispatcher_and_higher_fence(
     producer = Celery(
         "cr-recovery-producer",
         broker=broker.url,
-        backend=broker.url,
+        backend=RESULT_BACKEND,
         result_backend_transport_options={
             "global_keyprefix": os.environ["BROKER_E2E_KEY_PREFIX"],
         },
@@ -628,16 +629,10 @@ def test_claimed_run_recovers_through_real_dispatcher_and_higher_fence(
             broker, second_cwd, worker_env(db, broker, second_cwd), "recovered@localhost"
         )
         wait_until(lambda: "ready" in read_log(second_cwd), "recovery worker never became ready")
-        wait_until(
-            lambda: (
-                (
-                    f"Task cr.research.run[{original_message.id}] retry: Retry in 30s: "
-                    "FencedRunError('run_fenced')"
-                )
-                in read_log(second_cwd)
-            ),
-            "recovery worker never consumed the stale delivery",
-        )
+        original_message.get(timeout=20, propagate=False)
+        assert original_message.state == "FAILURE"
+        assert str(original_message.result) == "run_fenced"
+        assert f"Task cr.research.run[{original_message.id}] retry:" not in read_log(second_cwd)
         with db.owner.connect() as conn:
             after_stale = conn.execute(
                 text("SELECT status,fencing_token,lease_owner FROM research_runs WHERE id=:run"),
@@ -648,8 +643,6 @@ def test_claimed_run_recovers_through_real_dispatcher_and_higher_fence(
         assert after_stale.lease_owner == claimed.lease_owner
         assert stop_worker(second, kill=True) != 0
         second = None
-        # Pending stale retries may remain in Redis, so all later observations
-        # are correlated to their own message UUID.
 
         second_cwd = broker.base / "recovery-worker-cwd-final"
         recovered_checkpoint = broker.base / "recovered-checkpoint.fence"
@@ -723,17 +716,10 @@ def test_claimed_run_recovers_through_real_dispatcher_and_higher_fence(
         assert outbox[0].event_type == "research.run"
         recovery_fence = recovered.fencing_token
         duplicate = producer.send_task("cr.research.run", args=[sent[0]], queue="cr-infrastructure")
-        wait_until(
-            lambda: (
-                (
-                    f"Task cr.research.run[{duplicate.id}] raised unexpected: "
-                    "ResearchTaskError('run_fenced')"
-                )
-                in read_log(second_cwd)
-            ),
-            "duplicate did not settle after the production retry bound",
-            timeout=180,
-        )
+        duplicate.get(timeout=20, propagate=False)
+        assert duplicate.state == "FAILURE"
+        assert str(duplicate.result) == "run_fenced"
+        assert f"Task cr.research.run[{duplicate.id}] retry:" not in read_log(second_cwd)
         with db.owner.connect() as conn:
             after_duplicate = conn.execute(
                 text("SELECT status,fencing_token,lease_owner FROM research_runs WHERE id=:run"),

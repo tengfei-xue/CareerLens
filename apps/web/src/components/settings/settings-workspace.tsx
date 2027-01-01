@@ -805,6 +805,7 @@ function PasswordDialog({ onClose, onUpdated }: {
   const [next, setNext] = useState("");
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNext, setShowNext] = useState(false);
+  const [loginRequired, setLoginRequired] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -813,12 +814,29 @@ function PasswordDialog({ onClose, onUpdated }: {
     setBusy(true); setError(null);
     try {
       const result = await changeAccountPassword(current, next);
+      if (!result.session_created) {
+        resetWorkspaceAccess();
+        setCurrent("");
+        setNext("");
+        setLoginRequired(true);
+        return;
+      }
       onUpdated(result, "登录密码已更新");
       onClose();
     } catch (cause) {
       setError(accountErrorMessage(cause, "密码修改未完成，请重试。"));
     } finally { setBusy(false); }
   }
+
+  if (loginRequired) return (
+    <Dialog open>
+      <DialogContent className="max-w-[440px] gap-4 rounded-2xl p-6" showCloseButton={false}>
+        <DialogTitle>登录密码已更新</DialogTitle>
+        <DialogDescription>请使用新密码重新登录。</DialogDescription>
+        <a href="/auth" className={cn(BTN_PRIMARY, "h-9 px-4")}>返回登录</a>
+      </DialogContent>
+    </Dialog>
+  );
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
@@ -1264,7 +1282,7 @@ function AccountSettingsPanel() {
               <div className={cn("flex items-center justify-between gap-6 pb-4 md:border-r md:pb-0 md:pr-8", HAIRLINE)}>
                 <div>
                   <div className="text-[13.5px] font-medium text-slate-900">自动使用个人背景与经历</div>
-                  <div className={cn(HINT, "mt-0.5")}>关闭后新报告仅基于岗位 JD 生成。</div>
+                  <div className={cn(HINT, "mt-0.5")}>关闭后，新草案将跳过已保存的个人背景和经历。</div>
                 </div>
                 <Toggle
                   checked={privacy.use_personal_background}
@@ -1276,7 +1294,7 @@ function AccountSettingsPanel() {
               <div className="flex items-center justify-between gap-6 pt-4 md:pt-0">
                 <div>
                   <div className="text-[13.5px] font-medium text-slate-900">自动引用已收藏资料</div>
-                  <div className={cn(HINT, "mt-0.5")}>生成方案与报告时优先检索你的收藏资料。</div>
+                  <div className={cn(HINT, "mt-0.5")}>关闭后，新草案只引用未收藏的已发布资料。</div>
                 </div>
                 <Toggle
                   checked={privacy.use_saved_sources}

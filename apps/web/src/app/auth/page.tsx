@@ -6,8 +6,8 @@ import {
   Download, Eye, EyeOff, Loader2, RefreshCw, ShieldCheck, X,
 } from "lucide-react";
 import {
-  AuthApiFailure, fetchAuthCaptcha, isAuthApiError, loginAccount,
-  recoverPassword, registerAccount,
+  fetchAuthCaptcha, isAuthApiError, isValidUsername, loginAccount,
+  passwordProblem, recoverPassword, registerAccount,
 } from "../../lib/local-auth-api";
 import { resetWorkspaceAccess } from "../../lib/workspace-access";
 
@@ -15,12 +15,11 @@ type View = "login" | "register" | "recovery-saved" | "recover" | "reset-done";
 type Captcha = { captchaId: string; image: string };
 type FieldError = { text: string; field: string };
 
-const USERNAME_HINT = "3–64 位字母、数字或 . _ -";
-const isValidUsername = (value: string) => /^[a-zA-Z0-9._-]{3,64}$/.test(value.trim());
+const USERNAME_HINT = "3–32 位，英文字母开头，可含数字或 . _ -";
 
 function evalPwd(pwd: string) {
   const checks = [
-    { label: "至少 8 位", ok: pwd.length >= 8 },
+    { label: "至少 8 位", ok: Array.from(pwd).length >= 8 },
     { label: "含大小写字母", ok: /[a-z]/.test(pwd) && /[A-Z]/.test(pwd) },
     { label: "含数字", ok: /\d/.test(pwd) },
     { label: "含符号", ok: /[^a-zA-Z0-9]/.test(pwd) },
@@ -77,8 +76,10 @@ export default function AuthPage() {
   const [savedCode, setSavedCode] = useState("");
   const [savedUser, setSavedUser] = useState("");
   const [savedAck, setSavedAck] = useState(false);
+  const [sessionCreated, setSessionCreated] = useState(false);
 
   const [captchaMap, setCaptchaMap] = useState<Partial<Record<"login" | "register" | "recover", Captcha>>>({});
+  const captchaRequest = useRef(0);
   const [captchaInput, setCaptchaInput] = useState("");
   const [capsOn, setCapsOn] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -91,16 +92,21 @@ export default function AuthPage() {
   }, []);
 
   const refreshCaptcha = useCallback(async (target: "login" | "register" | "recover") => {
+    const request = ++captchaRequest.current;
     setCaptchaInput("");
+    setCaptchaMap((prev) => ({ ...prev, [target]: undefined }));
     try {
       const challenge = await fetchAuthCaptcha();
+      if (captchaRequest.current !== request) return;
       setCaptchaMap((prev) => ({ ...prev, [target]: { captchaId: challenge.captcha_id, image: challenge.image } }));
     } catch (failure) {
-      if (isAuthApiError(failure)) setError({ text: failure.message, field: "captcha" });
+      if (captchaRequest.current !== request) return;
+      setError({ text: isAuthApiError(failure) ? failure.message : "验证码加载失败，请刷新", field: "captcha" });
     }
   }, []);
 
   const switchView = useCallback((next: View) => {
+    captchaRequest.current += 1;
     setView(next);
     setError(null);
     setCaptchaInput("");
@@ -131,7 +137,8 @@ export default function AuthPage() {
     event.preventDefault();
     setError(null);
     if (!isValidUsername(loginUser)) return failAndFocus("请输入有效的用户名", "username");
-    if (loginPwd.length < 8) return failAndFocus("密码长度至少为 8 位", "password");
+    // Existing passwords set in account settings can exceed 256 UTF-8 bytes.
+    if (Array.from(loginPwd).length < 8) return failAndFocus("密码长度至少为 8 位", "password");
     const challenge = showLoginCaptcha ? captchaMap.login : undefined;
     if (showLoginCaptcha && (!challenge || !captchaInput.trim())) {
       return failAndFocus("请先完成图形验证码校验", "captcha");
@@ -162,8 +169,9 @@ export default function AuthPage() {
   const submitRegister = async (event: React.FormEvent) => {
     event.preventDefault();
     setError(null);
-    if (!isValidUsername(regUser)) return failAndFocus("用户名需为 3–64 位字母、数字或 . _ -", "username");
-    if (regPwd.length < 8) return failAndFocus("密码长度至少为 8 位", "password");
+    if (!isValidUsername(regUser)) return failAndFocus(USERNAME_HINT, "username");
+    const problem = passwordProblem(regPwd);
+    if (problem) return failAndFocus(problem, "password");
     if (regPwd !== regConfirm) return failAndFocus("两次输入的密码不一致", "confirm");
     const challenge = captchaMap.register;
     if (!challenge || !captchaInput.trim()) return failAndFocus("请先完成图形验证码校验", "captcha");
@@ -182,10 +190,13 @@ export default function AuthPage() {
         captcha_code: captchaInput.trim().toUpperCase(),
       });
       setSavedUser(result.username || regUser.trim());
+      setSessionCreated(result.session_created !== false);
       setSavedCode(result.recovery_code);
       setSavedAck(false);
       setCaptchaMap((prev) => ({ ...prev, register: undefined }));
-      setView("recovery-saved");
+      setRegPwd("");
+      setRegConfirm("");
+      switchView("recovery-saved");
     } catch (failure) {
       setLoading(false);
       if (!isAuthApiError(failure)) return failAndFocus("网络连接失败，请稍后重试", "");
@@ -199,7 +210,8 @@ export default function AuthPage() {
     setError(null);
     if (!isValidUsername(recUser)) return failAndFocus("请输入有效的用户名", "username");
     if (!recCode.trim()) return failAndFocus("请输入有效的账户恢复码", "code");
-    if (recPwd.length < 8) return failAndFocus("新密码长度至少为 8 位", "password");
+    const problem = passwordProblem(recPwd);
+    if (problem) return failAndFocus(problem, "password");
     if (recPwd !== recConfirm) return failAndFocus("两次输入的新密码不一致", "confirm");
     const challenge = captchaMap.recover;
     if (!challenge || !captchaInput.trim()) return failAndFocus("请先完成图形验证码校验", "captcha");
@@ -216,7 +228,10 @@ export default function AuthPage() {
       setSavedCode(result.recovery_code);
       setSavedAck(false);
       setCaptchaMap((prev) => ({ ...prev, recover: undefined }));
-      setView("reset-done");
+      setRecCode("");
+      setRecPwd("");
+      setRecConfirm("");
+      switchView("reset-done");
     } catch (failure) {
       setLoading(false);
       if (!isAuthApiError(failure)) return failAndFocus("网络连接失败，请稍后重试", "");
@@ -225,8 +240,20 @@ export default function AuthPage() {
     }
   };
 
-  const copySavedCode = () => {
-    void navigator.clipboard?.writeText(savedCode).then(() => showToast("恢复码已复制到剪贴板"));
+  const returnToLogin = () => {
+    setLoginUser(savedUser);
+    setLoginPwd("");
+    setSavedCode("");
+    switchView("login");
+  };
+
+  const copySavedCode = async () => {
+    try {
+      await navigator.clipboard.writeText(savedCode);
+      showToast("恢复码已复制到剪贴板");
+    } catch {
+      showToast("复制失败，请手动复制或下载恢复码");
+    }
   };
   const downloadSavedCode = () => {
     const content = `CareerLens 账户恢复码\n\n用户名：${savedUser || "(未填写)"}\n恢复码：${savedCode}\n\n请妥善保存。此恢复码仅可使用一次，重置密码后会生成新的恢复码。`;
@@ -270,28 +297,17 @@ export default function AuthPage() {
     </div>
   );
 
-  const pwdField = (props: {
-    id: string; label: string; value: string; onChange: (value: string) => void;
-    placeholder: string; autoComplete: string; showStrength?: boolean; matchValue?: string;
-    labelRight?: React.ReactNode;
-  }) => {
-    const visible = view === "login" ? props.id === "login-pwd" ? true : false : false;
-    const [shown, setShown] = [false, undefined as unknown as (value: boolean) => void];
-    void visible; void shown; void setShown;
-    return <PwdField {...props} capsOn={capsOn} trackCaps={trackCaps} errorField={error?.field ?? null} inputClass={inputClass} />;
-  };
-
   const usernameHint = (value: string) => {
     if (!value.trim()) return <span className="text-[11px] text-slate-400">{USERNAME_HINT}</span>;
     return isValidUsername(value)
       ? <span className="text-[11px] text-emerald-600">格式可用</span>
-      : <span className="text-[11px] text-rose-600">仅支持 {USERNAME_HINT}</span>;
+      : <span className="text-[11px] text-rose-600">{USERNAME_HINT}</span>;
   };
 
   const segWrap = (active: "login" | "register") => (
     <div className="seg-wrap" role="tablist">
-      <button type="button" className={`seg-btn ${active === "login" ? "active" : ""}`} onClick={() => switchView("login")}>登录</button>
-      <button type="button" className={`seg-btn ${active === "register" ? "active" : ""}`} onClick={() => switchView("register")}>创建账户</button>
+      <button type="button" className={`seg-btn ${active === "login" ? "active" : ""}`} disabled={loading} onClick={() => switchView("login")}>登录</button>
+      <button type="button" className={`seg-btn ${active === "register" ? "active" : ""}`} disabled={loading} onClick={() => switchView("register")}>创建账户</button>
     </div>
   );
 
@@ -349,11 +365,11 @@ export default function AuthPage() {
                     onChange={(event) => { setLoginUser(event.target.value); setError(null); }}
                     className={inputClass("username")} />
                 </div>
-                <PwdField id="login-pwd" label="密码" value={loginPwd} onChange={(value) => { setLoginPwd(value); setError(null); }}
+                <PwdField id="password" label="密码" value={loginPwd} onChange={(value) => { setLoginPwd(value); setError(null); }}
                   placeholder="输入登录密码" autoComplete="current-password" capsOn={capsOn} trackCaps={trackCaps}
-                  errorField={error?.field ?? null} inputClass={inputClass}
+                  inputClass={inputClass}
                   labelRight={
-                    <button type="button" onClick={() => { setRecUser(loginUser); switchView("recover"); }}
+                    <button type="button" disabled={loading} onClick={() => { setRecUser(loginUser); switchView("recover"); }}
                       className="text-[12px] text-[#0066ff] hover:underline">忘记密码？</button>
                   } />
                 {showLoginCaptcha ? captchaField("login") : null}
@@ -385,12 +401,12 @@ export default function AuthPage() {
                     onChange={(event) => { setRegUser(event.target.value); setError(null); }}
                     className={inputClass("username")} />
                 </div>
-                <PwdField id="reg-pwd" label="设置密码" value={regPwd} onChange={(value) => { setRegPwd(value); setError(null); }}
+                <PwdField id="password" label="设置密码" value={regPwd} onChange={(value) => { setRegPwd(value); setError(null); }}
                   placeholder="设置登录密码" autoComplete="new-password" showStrength capsOn={capsOn} trackCaps={trackCaps}
-                  errorField={error?.field ?? null} inputClass={inputClass} />
-                <PwdField id="reg-confirm" label="确认密码" value={regConfirm} onChange={(value) => { setRegConfirm(value); setError(null); }}
+                  inputClass={inputClass} />
+                <PwdField id="confirm" label="确认密码" value={regConfirm} onChange={(value) => { setRegConfirm(value); setError(null); }}
                   placeholder="再次输入密码" autoComplete="new-password" matchValue={regPwd}
-                  capsOn={capsOn} trackCaps={trackCaps} errorField={error?.field ?? null} inputClass={inputClass} />
+                  capsOn={capsOn} trackCaps={trackCaps} inputClass={inputClass} />
                 {captchaField("register")}
                 <label className={`-mx-2 flex cursor-pointer select-none items-start gap-2 rounded-lg px-2 py-1.5 text-[12px] leading-relaxed text-slate-500 transition-colors ${termsShake ? "shake bg-rose-50 ring-1 ring-rose-200" : ""}`}>
                   <input type="checkbox" checked={agreed} onChange={(event) => { setAgreed(event.target.checked); setError(null); }} className="cl-check mt-0.5" />
@@ -405,13 +421,13 @@ export default function AuthPage() {
           ) : null}
           {view === "recovery-saved" ? recoveryCard({
             title: "保存你的账户恢复码",
-            subtitle: "无需绑定邮箱或手机。忘记密码时可用此恢复码重置，关闭后仅显示这一次。",
-            cta: "进入工作台",
-            onCta: enterWorkspace,
+            subtitle: sessionCreated ? "忘记密码时可用此恢复码重置。恢复码仅显示一次。" : "账户已创建。请保存一次性恢复码后登录。",
+            cta: sessionCreated ? "进入工作台" : "返回登录",
+            onCta: sessionCreated ? enterWorkspace : returnToLogin,
           }) : null}
           {view === "recover" ? (
             <div className="view-enter space-y-4">
-              <button type="button" onClick={() => switchView("login")}
+              <button type="button" disabled={loading} onClick={() => switchView("login")}
                 className="inline-flex items-center gap-1 text-[12.5px] text-slate-500 hover:text-slate-800">
                 <ArrowLeft className="h-3.5 w-3.5" /><span>返回登录</span>
               </button>
@@ -432,12 +448,12 @@ export default function AuthPage() {
                     onChange={(event) => { setRecCode(event.target.value); setError(null); }}
                     className={`${inputClass("code")} font-mono text-[13px] tracking-[0.04em]`} />
                 </div>
-                <PwdField id="rec-pwd" label="新密码" value={recPwd} onChange={(value) => { setRecPwd(value); setError(null); }}
+                <PwdField id="password" label="新密码" value={recPwd} onChange={(value) => { setRecPwd(value); setError(null); }}
                   placeholder="设置新密码" autoComplete="new-password" showStrength capsOn={capsOn} trackCaps={trackCaps}
-                  errorField={error?.field ?? null} inputClass={inputClass} />
-                <PwdField id="rec-confirm" label="确认新密码" value={recConfirm} onChange={(value) => { setRecConfirm(value); setError(null); }}
+                  inputClass={inputClass} />
+                <PwdField id="confirm" label="确认新密码" value={recConfirm} onChange={(value) => { setRecConfirm(value); setError(null); }}
                   placeholder="再次输入新密码" autoComplete="new-password" matchValue={recPwd}
-                  capsOn={capsOn} trackCaps={trackCaps} errorField={error?.field ?? null} inputClass={inputClass} />
+                  capsOn={capsOn} trackCaps={trackCaps} inputClass={inputClass} />
                 {captchaField("recover")}
                 {errorBanner}
                 <button type="submit" disabled={loading} className="btn-primary">
@@ -450,7 +466,7 @@ export default function AuthPage() {
             title: "密码已重置，请保存新恢复码",
             subtitle: "旧恢复码已失效。请妥善保存下方新生成的恢复码，再使用新密码登录。",
             cta: "返回登录",
-            onCta: () => switchView("login"),
+            onCta: returnToLogin,
           }) : null}
         </div>
         <div className="mt-5 flex items-center justify-center gap-3 text-[12px] text-slate-400">
@@ -488,7 +504,7 @@ function PwdField(props: {
   id: string; label: string; value: string; onChange: (value: string) => void;
   placeholder: string; autoComplete: string; showStrength?: boolean; matchValue?: string;
   capsOn: boolean; trackCaps: (event: React.KeyboardEvent<HTMLInputElement>) => void;
-  errorField: string | null; inputClass: (field: string) => string;
+  inputClass: (field: string) => string;
   labelRight?: React.ReactNode;
 }) {
   const [visible, setVisible] = useState(false);
@@ -509,7 +525,7 @@ function PwdField(props: {
           autoComplete={props.autoComplete} placeholder={props.placeholder}
           onKeyDown={props.trackCaps} onKeyUp={props.trackCaps}
           onChange={(event) => props.onChange(event.target.value)}
-          className={`${props.inputClass(props.errorField === props.id.replace(/^reg-/, "password").replace(/^rec-/, "password") ? "password" : props.id.includes("confirm") ? "confirm" : "password")} pr-10`} />
+          className={`${props.inputClass(props.id)} pr-10`} />
         <button type="button" onClick={() => setVisible((prev) => !prev)}
           className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700" aria-label="切换密码显示">
           {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}

@@ -99,7 +99,7 @@ function validPreparation(value: unknown): value is PreparationPreferences {
     typeof d.global_note === "string" && d.global_note.length <= 2000 &&
     typeof d.notify_report_done === "boolean" && typeof d.notify_overdue === "boolean";
 }
-function validContextPrivacy(value: unknown): value is ContextPrivacyPreferences {
+export function validContextPrivacy(value: unknown): value is ContextPrivacyPreferences {
   if (!value || typeof value !== "object") return false;
   const d = value as Record<string, unknown>;
   return typeof d.use_personal_background === "boolean" && typeof d.use_saved_sources === "boolean";

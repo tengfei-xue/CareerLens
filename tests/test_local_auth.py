@@ -29,6 +29,7 @@ from cr_core.local_auth import LocalAuthRecord
 from cr_core.tenancy import WorkspaceContext
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from redis.exceptions import RedisError
 
 ORIGIN = "https://app.example"
 SECRET = b"local-auth-test-secret-that-is-long-enough"
@@ -195,6 +196,7 @@ def test_register_requires_captcha_and_returns_recovery_code_with_session(monkey
             )
             assert created.status_code == 201
             body = created.json()
+            assert body["session_created"] is True
             assert body["username"] == "alice"
             assert re.fullmatch(
                 r"CLRS-[A-HJ-NP-Z2-9]{4}(?:-[A-HJ-NP-Z2-9]{4}){2}", body["recovery_code"]
@@ -225,6 +227,38 @@ def test_register_requires_captcha_and_returns_recovery_code_with_session(monkey
             assert duplicate.json()["error"]["message"] == "用户名已存在"
 
     asyncio.run(run())
+
+
+def test_registration_keeps_one_time_code_if_session_creation_fails(monkeypatch):
+    class UnavailableSessions:
+        async def open_session(self, identity, **kwargs):
+            raise RedisError("session unavailable")
+
+    committed = {}
+
+    def register_db(engine, username, password_hash, recovery_hash, recovery_key_id):
+        committed[username] = recovery_hash
+        return "created", WorkspaceContext(uuid4(), uuid4())
+
+    monkeypatch.setattr(local_auth_routes, "register_local_account", register_db)
+    with TestClient(app_for(FakeStore(), UnavailableSessions()), base_url=ORIGIN) as client:
+        captcha = client.get("/v1/auth/captcha").json()
+        result = client.post(
+            "/v1/auth/register",
+            headers={"origin": ORIGIN},
+            json={
+                "username": "Alice.01",
+                "password": "password1",
+                "captcha_id": captcha["captcha_id"],
+                "captcha_code": "ABCD",
+            },
+        )
+    assert result.status_code == 201
+    assert "set-cookie" not in result.headers
+    body = result.json()
+    assert body["session_created"] is False
+    assert body["username"] == "alice.01"
+    assert committed["alice.01"] == hash_recovery_code(SECRET, body["recovery_code"])
 
 
 def test_login_forces_captcha_after_two_failures_and_honors_remember_me(monkeypatch):

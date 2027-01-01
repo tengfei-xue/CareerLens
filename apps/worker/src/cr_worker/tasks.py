@@ -4,6 +4,7 @@ from uuid import UUID, uuid4
 from cr_core.config import get_settings
 from cr_core.database import create_db_engine
 from cr_core.learning_refresh import refresh
+from cr_core.research.errors import FencedRunError
 from cr_core.research.tasks import ResearchTaskError, claim_run, fail_expired_run
 from cr_core.sources.jobs.nowcoder import NowcoderJobAdapter, PlatformUnavailable
 from cr_core.sources.jobs.storage import (
@@ -111,6 +112,9 @@ def research_run(self, payload: dict) -> dict:
             expected_delivery_no=delivery_no,
         )
     except ResearchTaskError as exc:
+        # A newer delivery or a terminal run cannot become claimable by waiting.
+        if isinstance(exc, FencedRunError) and not exc.retryable:
+            raise
         if exc.code == "run_fenced" and self.request.retries < self.max_retries:
             raise self.retry(exc=exc, countdown=30)
         if exc.code == "run_fenced":

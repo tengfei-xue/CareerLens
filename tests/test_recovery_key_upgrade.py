@@ -11,7 +11,7 @@ from cr_api.recovery_keys import (
     LocalRecoveryKeys,
 )
 from cr_core.database import BASELINE_REVISION, database_health
-from cr_core.local_auth import read_local_auth
+from cr_core.local_auth import change_local_password, read_local_auth, reset_local_password
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError
@@ -121,14 +121,26 @@ def test_0111_accounts_keep_legacy_recovery_key_after_forward_upgrade(db, tmp_pa
                 connection.execute(text("SELECT recovery_code_hash FROM local_auth_credentials"))
         assert caught.value.orig.sqlstate == "42501"
 
-        with owner.begin() as connection:
-            connection.execute(
-                text(
-                    "UPDATE local_auth_credentials SET recovery_key_id=:key "
-                    "WHERE username='legacyuser'"
-                ),
-                {"key": RECOVERY_KEY_ID},
-            )
+        reset_hash = password_hash[:-1] + "c"
+        reset_args = (
+            app,
+            "legacyuser",
+            recovery_hash,
+            reset_hash,
+            "d" * 64,
+            LEGACY_KEY_ID,
+            RECOVERY_KEY_ID,
+        )
+        assert reset_local_password(*reset_args) == ("updated", 2)
+        assert reset_local_password(*reset_args) == ("invalid", None)
+        updated = read_local_auth(app, "legacyuser")
+        assert updated.password_hash == reset_hash and updated.auth_version == 2
+        assert updated.recovery_key_id == RECOVERY_KEY_ID
+        change_args = (app, "legacyuser", updated.identity)
+        assert change_local_password(*change_args, 1, password_hash) == ("conflict", None)
+        assert change_local_password(*change_args, 2, password_hash) == ("updated", 3)
+        changed = read_local_auth(app, "legacyuser")
+        assert changed.password_hash == password_hash and changed.auth_version == 3
         assert keyring._referenced_key_ids() == frozenset({RECOVERY_KEY_ID})
         document = json.loads(path.read_text(encoding="utf-8"))
         document["keys"].pop(LEGACY_KEY_ID)

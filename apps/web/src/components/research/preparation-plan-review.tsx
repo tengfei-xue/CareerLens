@@ -69,6 +69,7 @@ export default function PreparationPlanReview({
   const editHref = `/research/new?roleId=${encodeURIComponent(binding.role_id)}&new=1`;
   const selectedNames = binding.deliverables.map((id) => PREPARATION_OUTPUTS.find((item) => item.id === id)!.title);
   const memory = draft?.snapshot.memory_selection ?? [];
+  const hideBackground = draft?.snapshot.privacy?.use_personal_background === false;
   const background = plan.snapshot.request.profile.slice(0, plan.snapshot.request.profile.length - memory.length);
   const backgroundTotal = (binding.background_fragments_total ?? plan.snapshot.request.profile.length) - memory.length;
 
@@ -238,8 +239,10 @@ export default function PreparationPlanReview({
           <summary className={cn("w-fit cursor-pointer rounded px-1 py-1 text-slate-500 hover:text-slate-900", FOCUS_RING)}>查看方案中的研究问题与背景片段</summary>
           <div className="mt-2 space-y-3 rounded-xl bg-[#fafbfc] p-3.5 leading-[1.65]">
             <ul className="m-0 list-disc pl-5">{plan.snapshot.plan.content.research_questions.map((item) => <li key={item}>{item}</li>)}</ul>
-            <p className="m-0">本次提问参考 {backgroundTotal} 段已保存背景中的 {background.length} 段相关内容。</p>
-            <ol className="m-0 grid gap-1.5 pl-5">{background.map((fact, index) => <li key={index}>{fact.statement}</li>)}</ol>
+            {hideBackground ? <p className="m-0">本次未使用已保存的个人背景。</p> : <>
+              <p className="m-0">本次提问参考 {backgroundTotal} 段已保存背景中的 {background.length} 段相关内容。</p>
+              <ol className="m-0 grid gap-1.5 pl-5">{background.map((fact, index) => <li key={index}>{fact.statement}</li>)}</ol>
+            </>}
             {(answerRound || answerBatches?.length) ? <div>
               <strong className="font-medium text-slate-800">已提交的 {supplementalAnswerCount} 条回答</strong>
               <ol className="m-0 mt-2 grid gap-2 pl-5">{(answerBatches ?? [answerRound!]).flatMap((round) => round.questions.map((question, index) => <li key={question.id}><span>{question.requirement}</span><p className="m-0 mt-0.5 text-slate-500">{answerLabels[round.answers[index].status]}{round.answers[index].detail ? `：${round.answers[index].detail}` : ""}</p></li>))}</ol>
@@ -264,7 +267,7 @@ export default function PreparationPlanReview({
     <dialog className="m-auto max-h-[calc(100dvh-48px)] w-[min(560px,calc(100%-32px))] overflow-y-auto rounded-[16px] border border-slate-900/10 bg-white p-6 text-slate-900 shadow-[0_24px_52px_-12px_rgba(15,23,42,0.22)] backdrop:bg-slate-900/30" ref={dialog} aria-labelledby="preparation-data-title" onClose={() => setDisclosure(false)} onCancel={() => setDisclosure(false)}>
       <h2 id="preparation-data-title" className="m-0 text-[17px] font-semibold">本次任务的数据使用说明</h2>
       <dl className="mb-0 grid gap-3 text-[13px] leading-[1.65] text-slate-600 [&_dt]:font-medium [&_dt]:text-slate-900 [&_dd]:m-0">
-        <div><dt>使用的数据</dt><dd>已保存的岗位描述、个人背景片段、准备问题、补充回答及选定资料的摘录。</dd></div>
+        <div><dt>使用的数据</dt><dd>已保存的岗位描述、{hideBackground ? null : "个人背景片段、"}准备问题、补充回答及选定资料的摘录。</dd></div>
         <div><dt>处理方式</dt><dd>{modelConsent ? `将上述内容发送至 ${providerName}（${modelConsent.processing.model}）处理，最多调用 ${modelConsent.limits.request_limit} 次，费用上限 ¥${(modelConsent.quota.cost_limit_micro / 1_000_000).toFixed(6).replace(/0+$/, "").replace(/\.$/, "")}。` : "在配置的服务内完成关键词检索与摘录整理，不调用外部大模型。"}</dd></div>
         <div><dt>执行范围</dt><dd>本次时间上限 {binding.time_budget_seconds / 60} 分钟。执行可能失败或只得到部分结果。</dd></div>
         {modelConsent ? <div><dt>授权有效期</dt><dd>{new Date(modelConsent.valid_from).toLocaleString("zh-CN")} 至 {new Date(modelConsent.expires_at).toLocaleString("zh-CN")}。</dd></div> : null}

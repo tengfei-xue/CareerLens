@@ -68,7 +68,11 @@ def load_preparation_context(session, identity, plan: PlanSnapshot) -> Preparati
             and saved["role"]["description"].replace("\r\n", "\n").replace("\r", "\n").strip()
             == plan.request.job.text
         )
-        focus = tuple(PreparationFocus.model_validate(item) for item in saved["preparation_focus"])
+        items = saved["preparation_focus"]
+        if saved.get("privacy", {}).get("use_personal_background") is False:
+            # Older drafts cleared the links but kept the match from the original comparison.
+            items = [dict(item, status="not_mentioned", related_background=[]) for item in items]
+        focus = tuple(PreparationFocus.model_validate(item) for item in items)
         focus_note = saved.get("focus")
         interview_date = saved.get("interview_date")
         if focus_note is not None and (

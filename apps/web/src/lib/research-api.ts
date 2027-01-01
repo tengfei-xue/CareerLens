@@ -885,11 +885,12 @@ export async function fetchResearchPlan(taskId: string, signal?: AbortSignal): P
 export function isModelPlan(plan: ProfilePlan | ModelPlan): plan is ModelPlan {
   return plan.snapshot.schema_version === "profile-plan-v2";
 }
-export async function convertPreparationPlan(id: string, digest: string): Promise<ProfilePlan | ModelPlan> {
-  const raw = await request(`/v1/interview-preparation-plans/${encodeURIComponent(id)}/research-plan`, jsonPost({ digest }));
+export async function convertPreparationPlan(id: string, digest: string, useModel = true): Promise<ProfilePlan | ModelPlan> {
+  const body = useModel ? { digest } : { digest, use_model: false };
+  const raw = await request(`/v1/interview-preparation-plans/${encodeURIComponent(id)}/research-plan`, jsonPost(body));
   const document = record(raw);
   const result = record(document.snapshot).schema_version === "profile-plan-v2" ? modelPlan(raw) : profilePlan(raw);
-  if (!UUID.test(result.task_id) || !UUID.test(result.run_id) ||
+  if ((!useModel && isModelPlan(result)) || !UUID.test(result.task_id) || !UUID.test(result.run_id) ||
       result.snapshot.preparation?.draft_id !== id || result.snapshot.preparation.draft_digest !== digest) {
     throw new Error("Invalid response");
   }

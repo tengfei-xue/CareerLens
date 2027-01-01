@@ -41,7 +41,7 @@ function requestMessage(error: unknown): string {
   // showing the connection fallback for them sent people looking at the wrong thing.
   if (error instanceof PreparationPlanError) return error.message;
   if (error instanceof RoleApiError || error instanceof ApiError) {
-    if (error.code === "PREPARATION_MODEL_UNAVAILABLE") return "模型服务暂未就绪，草案已保存。请稍后重试生成方案。";
+    if (error.code === "PREPARATION_MODEL_UNAVAILABLE") return "模型服务暂未就绪，草案已保存。";
     if (error.code === "NO_RELEVANT_PUBLISHED_SOURCE") return "暂时没有可引用的岗位资料。草案已保存，可前往资料库补充后重试。";
     if (error.code === "PREPARATION_BACKGROUND_UNSUPPORTED") return "当前任务无法完整容纳这份个人背景。草案已保留，请先精简重复内容或稍后重试。";
     if (error.code === "MEMORY_SELECTION_STALE") return "已保存的经历版本发生变化，请重新打开当前岗位后再试。";
@@ -79,6 +79,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [needsSources, setNeedsSources] = useState(false);
+  const [modelUnavailable, setModelUnavailable] = useState(false);
   const [busyAction, setBusyAction] = useState<"draft" | "generate" | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [draftBarHidden, setDraftBarHidden] = useState(false);
@@ -268,12 +269,13 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: {
     return saved;
   }
 
-  async function submit(action: "draft" | "generate") {
+  async function submit(action: "draft" | "generate", useModel = true) {
     if (busy.current || disabled) return;
     busy.current = true;
     setBusyAction(action);
     setError(null);
     setNeedsSources(false);
+    setModelUnavailable(false);
     try {
       const saved = await ensureDraft(action);
       if (!saved) return;
@@ -281,7 +283,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: {
         showToast("已保存，可在准备记录中管理");
         return;
       }
-      const plan = await convertPreparationPlan(saved.id, saved.digest);
+      const plan = await convertPreparationPlan(saved.id, saved.digest, useModel);
       if (!mounted.current) return;
       saveSessionProfilePlanId(plan.task_id);
       recordTask({ taskId: plan.task_id, kind: "plan", goal: plan.snapshot.request.goal });
@@ -289,6 +291,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: {
     } catch (cause) {
       if (mounted.current) {
         setError(requestMessage(cause));
+        setModelUnavailable(cause instanceof ApiError && cause.code === "PREPARATION_MODEL_UNAVAILABLE");
         setNeedsSources(cause instanceof ApiError && cause.code === "NO_RELEVANT_PUBLISHED_SOURCE");
       }
     } finally {
@@ -301,7 +304,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: {
     <div className="w-full min-w-0 flex-1 space-y-5">
       <header className="space-y-1.5 px-0.5">
         <h1 className="m-0 text-[24px] leading-tight font-semibold tracking-[-0.025em] text-slate-900">开始新的准备</h1>
-        <p className="m-0 text-[14px] leading-[1.55] text-slate-500">自动匹配你的背景、经历与资料，只需确认这次想重点攻克什么。</p>
+        <p className="m-0 text-[14px] leading-[1.55] text-slate-500">选择目标岗位和这次想重点准备的内容。</p>
       </header>
 
       {latestDraft && !draftBarHidden ? (
@@ -362,7 +365,7 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: {
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-[12.5px]">
               <div className="flex flex-wrap items-center gap-2 text-slate-500">
                 <CheckCircle2 className="size-3.5 shrink-0 text-emerald-500" aria-hidden="true" />
-                <span>已自动带入：个人背景{stale ? <strong className="font-medium text-amber-600">（有新版）</strong> : null}{profileCount !== null ? <> · <strong className="font-medium tabular-nums text-slate-700">{profileCount}</strong> 段经历</> : null}{resourceCount !== null ? <> · <strong className="font-medium tabular-nums text-slate-700">{resourceCount}</strong> 份资料</> : null}</span>
+                <span>个人背景已保存{stale ? <strong className="font-medium text-amber-600">（有新版）</strong> : null}{profileCount !== null ? <> · <strong className="font-medium tabular-nums text-slate-700">{profileCount}</strong> 段经历</> : null}{resourceCount !== null ? <> · <strong className="font-medium tabular-nums text-slate-700">{resourceCount}</strong> 份收藏资料</> : null}</span>
               </div>
               {stale ? <Link href={`/research/new?roleId=${encodeURIComponent(role.id)}&new=1`} className={cn("rounded px-1 py-1 font-medium text-amber-700 underline underline-offset-2 hover:text-amber-900", FOCUS_RING)}>基于新版重新设置</Link> : null}
             </div>
@@ -395,6 +398,12 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: {
         {error ? (
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-red-100 bg-red-50/70 px-6 py-3 text-[12.5px] text-red-700 sm:px-7" role="alert">
             <span>{error}</span>{needsSources && role ? <Link href={`/sources?roleId=${encodeURIComponent(role.id)}${receipt ? `&draftId=${encodeURIComponent(receipt.id)}` : ""}`} className="shrink-0 font-medium underline underline-offset-2">查看岗位资料</Link> : null}
+            {modelUnavailable && receipt ? (
+              <button type="button" disabled={disabled} onClick={() => void submit("generate", false)}
+                className={cn("cursor-pointer font-medium underline underline-offset-2", FOCUS_RING)}>
+                仅用已有资料生成基础方案
+              </button>
+            ) : null}
           </div>
         ) : null}
         <div className="flex flex-col justify-between gap-3 border-t border-slate-900/[0.06] bg-[#fafbfc] px-6 py-4 sm:flex-row sm:items-center sm:px-7">

@@ -1,4 +1,6 @@
 from io import BytesIO
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 from cr_api.main import create_app
@@ -16,6 +18,7 @@ from cr_core.config import Settings
 from fastapi.testclient import TestClient
 from PIL import Image
 from pydantic import ValidationError
+from redis.exceptions import RedisError
 from test_api import research_settings
 
 LOCAL_HEADERS = {
@@ -183,3 +186,39 @@ def test_account_settings_view_exposes_verification_and_password_capabilities(mo
     assert body["email_verification_available"] is False
     assert body["password_change_mode"] == "local"
     assert body["password_change_available"] is True
+
+
+@pytest.mark.parametrize("session_available", [True, False])
+def test_remembered_password_change_keeps_the_route_cookie(monkeypatch, session_available):
+    from uuid import UUID
+
+    from cr_api import account_routes, main
+    from cr_api.auth_sessions import AuthSession, AuthSessions
+    from cr_core.tenancy import WorkspaceContext
+
+    identity = WorkspaceContext(UUID(int=1), UUID(int=2))
+    session = AuthSession(identity, remember_me=True, auth_version=1, username="synthetic")
+    monkeypatch.setattr(main, "load_or_create_local_auth_secret", lambda _: b"synthetic" * 4)
+    monkeypatch.setattr(AuthSessions, "get_session", AsyncMock(return_value=session))
+    monkeypatch.setattr(AuthSessions, "revoke_session", AsyncMock())
+    open_session = AsyncMock(return_value="n" * 43)
+    if not session_available:
+        open_session.side_effect = RedisError("unavailable")
+    monkeypatch.setattr(AuthSessions, "open_session", open_session)
+    record = SimpleNamespace(active=True, auth_version=1, password_hash="synthetic")
+    monkeypatch.setattr(account_routes, "read_local_auth", lambda *_args: record)
+    monkeypatch.setattr(account_routes, "verify_password", lambda *_args: True)
+    monkeypatch.setattr(account_routes, "change_local_password", lambda *_args: ("updated", 2))
+    monkeypatch.setattr(account_routes, "get_account_settings", lambda *_args: {})
+    with TestClient(create_app(research_settings())) as client:
+        response = client.post(
+            "/v1/settings/account/password",
+            headers=LOCAL_HEADERS,
+            json={"current_password": "old-value", "new_password": "New-Password-2026!"},
+        )
+    assert response.status_code == 200
+    assert response.json()["session_created"] is session_available
+    assert open_session.await_args.kwargs["auth_version"] == 2
+    (cookie,) = response.headers.get_list("set-cookie")
+    assert "t" * 43 not in cookie
+    assert ("n" * 43 in cookie) if session_available else ("Max-Age=0" in cookie)

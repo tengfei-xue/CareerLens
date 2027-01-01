@@ -29,7 +29,7 @@ function promptLine(question: { requirement: string; prompt: string }): string {
 }
 
 export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, review = false }: {
-  taskId: string; runId: string | null; onContinued: () => void; onLoaded: (value: TaskInteraction) => void; review?: boolean;
+  taskId: string; runId: string | null; onContinued: () => void; onLoaded?: (value: TaskInteraction) => void; review?: boolean;
 }) {
   const [view, setView] = useState<TaskInteraction | null>(null);
   const [answers, setAnswers] = useState<TaskAnswer[]>([]);
@@ -50,7 +50,7 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
       if (!active.current) return;
       if (data.run_id !== runId) throw new Error("Run changed");
       setView(data); setAnswers(data.interaction?.answers ?? []); setDirty(false);
-      onLoaded(data);
+      onLoaded?.(data);
       if (data.interaction?.submitted_at) { setAttempt(null); setNotice(review ? "回答已保存，请审阅新版方案。" : "回答已提交，任务已安排继续执行。"); onContinued(); }
     } catch { if (active.current) setError("暂时无法读取补充问题。请重新查询，已有回答不会自动提交。"); }
     finally { lock.current = false; if (active.current) setBusy(false); }
@@ -115,7 +115,7 @@ export default function TaskQuestions({ taskId, runId, onContinued, onLoaded, re
               throw new Error("Next batch changed");
             }
             if (!active.current) return;
-            setView(next); setAnswers(next.interaction?.answers ?? []); onLoaded(next);
+            setView(next); setAnswers(next.interaction?.answers ?? []); onLoaded?.(next);
             setNotice(`第 ${receipt.next_batch_no - 1} 批已提交。请继续补充第 ${receipt.next_batch_no} 批经历细节。`);
           } catch {
             if (active.current) setError("本批回答已提交，但下一批问题暂时无法读取。请使用“重新查询补充状态”，不要重复填写本批。");

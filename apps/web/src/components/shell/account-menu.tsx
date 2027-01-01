@@ -23,6 +23,7 @@ export default function AccountMenu({ compact = false }: { compact?: boolean }) 
   const logoutActive = useRef(false);
   const avatarObjectUrl = useRef<string | null>(null);
   const accountRequest = useRef(0);
+  const accessRequest = useRef(0);
   const showAvatar = useCallback((blob: Blob | null) => {
     const next = blob ? URL.createObjectURL(blob) : null;
     if (avatarObjectUrl.current) URL.revokeObjectURL(avatarObjectUrl.current);
@@ -46,10 +47,13 @@ export default function AccountMenu({ compact = false }: { compact?: boolean }) 
     }).catch(() => { /* 账户信息读不到时保持现状，不打断权限状态展示。 */ });
   }, [showAvatar]);
   const check = useCallback(() => {
+    const request = ++accessRequest.current;
     setState("checking");
     void confirmWorkspaceAccess().then((access) => {
+      if (accessRequest.current !== request) return;
       setState(access.allowed ? "allowed" : "denied");
     }).catch((error: unknown) => {
+      if (accessRequest.current !== request) return;
       if (sessionAuth && error instanceof OperationsApiError && error.status === 401) setState("signed_out");
       else if (sessionAuth && error instanceof OperationsApiError && error.status === 403) setState("unassigned");
       else setState("error");

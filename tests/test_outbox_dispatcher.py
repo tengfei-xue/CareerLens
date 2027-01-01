@@ -721,6 +721,54 @@ def test_target_cache_prunes_only_stale_unprotected_entries():
     assert all(set(cache) == {fresh, current, protected} for cache in caches)
 
 
+def test_target_cache_bounds_a_large_expired_batch():
+    last_seen = {i: 0.0 for i in range(dispatcher.TARGET_LIMIT + 5)}
+    cache = last_seen.copy()
+    assert (
+        dispatcher._prune_target_caches(last_seen, set(), set(), (cache,), now=3600.0, ttl=3600.0)
+        == dispatcher.TARGET_LIMIT
+    )
+    assert len(last_seen) == 5
+    assert cache == last_seen
+
+
+def test_idle_dispatcher_prunes_expired_targets(monkeypatch):
+    target = WorkspaceContext(uuid4(), uuid4())
+    pages = iter(((target,), ()))
+    clock = iter((1.0, 4000.0))
+    monkeypatch.setattr(dispatcher.time, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(dispatcher, "dispatch_one", lambda *a, **k: True)
+    monkeypatch.setattr(dispatcher, "dispatch_one_discovery", lambda *a, **k: False)
+    monkeypatch.setattr(dispatcher, "close_abandoned_reconciling_tasks", lambda *a, **k: 0)
+    monkeypatch.setattr(dispatcher, "classify_abandoned_started_operations", lambda *a, **k: 0)
+    monkeypatch.setattr(dispatcher, "close_orphaned_initial_outbox", lambda *a, **k: 0)
+    prune = dispatcher._prune_target_caches
+    removed = []
+
+    def track(*args, **kwargs):
+        count = prune(*args, **kwargs)
+        removed.append(count)
+        return count
+
+    class StopWhenIdle:
+        def is_set(self):
+            return bool(removed)
+
+        def wait(self, timeout):
+            pass
+
+    monkeypatch.setattr(dispatcher, "_prune_target_caches", track)
+    dispatcher.run_dispatch_loop(
+        object(),
+        (),
+        "dispatcher",
+        lambda _: None,
+        StopWhenIdle(),
+        refresh_targets=lambda: next(pages),
+    )
+    assert removed == [1]
+
+
 def test_dispatch_loop_throttles_target_cache_pruning(monkeypatch):
     targets = [WorkspaceContext(uuid4(), uuid4()) for _ in range(3)]
     pages = iter(((target,) for target in targets))

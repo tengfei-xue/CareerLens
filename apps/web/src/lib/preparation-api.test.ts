@@ -79,6 +79,21 @@ test("draft parsing rejects malformed or inconsistent saved data", async () => {
   } finally { globalThis.fetch = originalFetch; }
 });
 
+test("private historical drafts with cleared links keep no background matches", async () => {
+  const value = draft();
+  const privacy = { use_personal_background: false, use_saved_sources: false };
+  Object.assign(value.snapshot, { privacy });
+  globalThis.fetch = async () => Response.json(value);
+  try {
+    await assert.rejects(fetchPreparationPlan(id(1)));
+    value.snapshot.preparation_focus[0]!.related_background = [];
+    const result = await fetchPreparationPlan(id(1));
+    assert.equal(result.snapshot.preparation_focus[0]?.status, "not_mentioned");
+    assert.deepEqual(result.snapshot.privacy, privacy);
+    assert.equal(result.digest, digest);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 test("draft create verifies returned role/profile hashes against the submitted version", async () => {
   const value = draft();
   const input = { request_id: id(9), role_id: id(2), role_revision: 2, role_sha256: digest,
@@ -104,6 +119,18 @@ test("conversion sends only the draft digest and retains every bound field on re
     assert.deepEqual(await requests[0]?.json(), { digest });
     assert.deepEqual(await fetchProfilePlan(id(4)), plan);
     assert.equal(requests[1]?.method, "GET");
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("基础方案仅在用户明确选择时请求使用已有资料", async () => {
+  const plan = boundPlan();
+  globalThis.fetch = async (url, init) => {
+    const request = new Request(url, init);
+    assert.deepEqual(await request.json(), { digest, use_model: false });
+    return Response.json(plan);
+  };
+  try {
+    assert.deepEqual(await convertPreparationPlan(id(1), digest, false), plan);
   } finally { globalThis.fetch = originalFetch; }
 });
 

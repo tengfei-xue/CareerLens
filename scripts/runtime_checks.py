@@ -10,6 +10,7 @@ from botocore.exceptions import ClientError
 from cr_core.config import get_settings
 from cr_core.database import create_db_engine, database_health
 from cr_core.storage import storage_client
+from cr_core.worker_presence import read_worker_presence
 from redis import Redis
 from sqlalchemy import text
 
@@ -42,10 +43,8 @@ def check_health(settings):
         if not redis.ping():
             raise RuntimeError("Redis PING was not acknowledged")
         storage_client(settings).head_bucket(Bucket=settings.minio_bucket)
-        from cr_worker.app import app
-
-        if not app.control.ping(timeout=5):
-            raise RuntimeError("No Celery worker responded")
+        if read_worker_presence(settings.redis_url.get_secret_value()) != "ready":
+            raise RuntimeError("No recent task worker heartbeat")
         result.update(redis="ok", storage="ok", worker="ok")
         return result
     finally:
@@ -91,20 +90,26 @@ def verify(settings):
             finally:
                 task.forget()
         client = storage_client(settings)
-        key = f"infrastructure-checks/{uuid4()}.txt"
-        try:
-            client.put_object(
-                Bucket=settings.minio_bucket, Key=key, Body=b"CR synthetic storage check"
-            )
-            response = client.get_object(Bucket=settings.minio_bucket, Key=key)
-            with response["Body"] as body:
-                assert body.read() == b"CR synthetic storage check"
-            result["storage_roundtrip"] = "passed"
-        finally:
-            client.delete_object(Bucket=settings.minio_bucket, Key=key)
+        storage_roundtrip(client, settings.minio_bucket)
+        result["storage_roundtrip"] = "passed"
     finally:
         engine.dispose()
     return result
+
+
+def storage_roundtrip(client, bucket: str) -> None:
+    obj = {"Bucket": bucket, "Key": f"infrastructure-checks/{uuid4()}.txt"}
+    data = b"CR synthetic storage check"
+    created = client.put_object(**obj, Body=data, IfNoneMatch="*")
+    # Deleting a versioned key without the version only adds a delete marker.
+    if created.get("VersionId"):
+        obj["VersionId"] = created["VersionId"]
+    try:
+        response = client.get_object(**obj)
+        with response["Body"] as body:
+            assert body.read() == data
+    finally:
+        client.delete_object(**obj)
 
 
 def main():

@@ -37,16 +37,16 @@ test("missing draft or background context never claims a stale background", () =
   assert.equal(backgroundIsStale(null, null), false);
 });
 
-function pendingPlan(runId = "run", taskId = "task") {
+function taskPlan(runId = "run", taskId = "task", state = "pending_confirmation") {
   return {
     task_id: taskId,
     run_id: runId,
-    snapshot: { plan: { status: "pending_confirmation" } },
+    snapshot: { plan: { status: state } },
   } as Parameters<typeof taskView>[1];
 }
 
 test("latest task state outranks a stale pending plan", () => {
-  const plan = pendingPlan();
+  const plan = taskPlan();
   assert.equal(taskView(status("waiting_user"), plan), "plan");
   assert.equal(taskView(status("running"), plan), "running");
   assert.equal(taskView(status("succeeded"), plan), "completed");
@@ -55,6 +55,14 @@ test("latest task state outranks a stale pending plan", () => {
 });
 
 test("pending plan must belong to the current task run", () => {
-  assert.equal(taskView(status("waiting_user"), pendingPlan("older-run")), "running");
-  assert.equal(taskView(status("waiting_user"), pendingPlan("run", "older-task")), "running");
+  assert.equal(taskView(status("waiting_user"), taskPlan("older-run")), "running");
+  assert.equal(taskView(status("waiting_user"), taskPlan("run", "older-task")), "running");
+});
+
+test("confirmed preparation shows questions only while the current run needs answers", () => {
+  const plan = taskPlan("run", "task", "confirmed");
+  assert.equal(taskView(status("waiting_user"), plan), "questions");
+  assert.equal(taskView(status("running"), plan), "running");
+  assert.equal(taskView(status("waiting_user"), taskPlan("old", "task", "confirmed")), "running");
+  assert.equal(taskView(status("waiting_user"), taskPlan("run", "old", "confirmed")), "running");
 });

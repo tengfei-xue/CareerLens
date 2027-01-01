@@ -2,11 +2,23 @@ import { API_CREDENTIALS, API_ORIGIN } from "./api-credentials.ts";
 
 export type AuthCaptcha = { captcha_id: string; image: string };
 
+export function isValidUsername(value: string): boolean {
+  return /^[a-z][a-z0-9_.-]{2,31}$/.test(value.trim().toLowerCase());
+}
+
+export function passwordProblem(value: string): string | null {
+  if (Array.from(value).length < 8) return "密码长度至少为 8 位";
+  if (new TextEncoder().encode(value).length > 256) return "密码不能超过 256 字节";
+  return null;
+}
+
 export type AuthRecoveryResult = {
   username: string;
   recovery_code: string;
   message: string;
 };
+
+type RegistrationResult = AuthRecoveryResult & { session_created?: boolean };
 
 export type AuthApiError = {
   status: number;
@@ -87,8 +99,8 @@ export async function loginAccount(input: {
 
 export async function registerAccount(input: {
   username: string; password: string; captcha_id: string; captcha_code: string;
-}): Promise<AuthRecoveryResult> {
-  return authRequest("/v1/auth/register", input) as Promise<AuthRecoveryResult>;
+}): Promise<RegistrationResult> {
+  return authRequest("/v1/auth/register", input) as Promise<RegistrationResult>;
 }
 
 export async function recoverPassword(input: {

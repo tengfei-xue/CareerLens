@@ -709,7 +709,8 @@ def load_interview_expressions(
     with workspace_session(engine, identity, read_only=True) as session:
         row = session.execute(
             text("""
-            SELECT run.input_snapshot,p.content_json,p.content_sha256
+            SELECT run.input_snapshot,p.content_json,p.content_sha256,
+                   d.snapshot_json#>>'{privacy,use_personal_background}' AS use_background
             FROM research_runs run
             JOIN research_tasks t ON t.workspace_id=run.workspace_id AND t.id=run.task_id
             JOIN interview_preparation_plans d ON d.workspace_id=t.workspace_id
@@ -772,5 +773,8 @@ def load_interview_expressions(
             return None
 
     return build_interview_expressions(
-        plan.request.job.title, context.focus, row.content_json, answers
+        plan.request.job.title,
+        context.focus,
+        {} if row.use_background == "false" else row.content_json,
+        answers,
     )

@@ -87,58 +87,40 @@ def get_operations_snapshot(engine: Engine, identity: WorkspaceContext) -> dict:
             .mappings()
             .one()
         )
-        outbox = dict(
-            session.execute(
-                text("""
-                SELECT count(*) AS pending,
-                  count(*) FILTER (WHERE claim_until>:checked_at) AS claimed,
-                  count(*) FILTER (WHERE claim_until<=:checked_at) AS expired_claims,
-                  count(*) FILTER (WHERE claim_until IS NULL AND next_attempt_at>:checked_at)
-                    AS retry_wait,
-                  count(*) FILTER (WHERE claim_until IS NULL AND next_attempt_at<=:checked_at)
-                    AS ready,
-                  min(created_at) AS oldest_pending_at
-                FROM research_outbox_events
-                WHERE workspace_id=:workspace AND published_at IS NULL
-                """),
-                params,
-            )
-            .mappings()
-            .one()
-        )
-        outbox["oldest_pending_wait_seconds"] = max(
-            0.0,
-            float(
-                session.scalar(
-                    text("""
-                    SELECT coalesce(
-                      extract(epoch FROM (:checked_at-min(created_at)))::double precision, 0
-                    )
-                    FROM research_outbox_events
-                    WHERE workspace_id=:workspace AND published_at IS NULL
-                    """),
-                    params,
-                )
-                or 0
-            ),
-        )
-        queues = {}
-        for row in session.execute(
+        # ROLLUP returns the total even for an empty workspace. Read it and the
+        # per-queue counts from one snapshot while deliveries are being claimed.
+        delivery_counts = session.execute(
             text("""
-            SELECT event_type, count(*) AS pending,
-              coalesce(max(greatest(
-                0, extract(epoch FROM (:checked_at-created_at))
-              )::double precision), 0) AS oldest_wait_seconds
-            FROM research_outbox_events
-            WHERE workspace_id=:workspace AND published_at IS NULL
-            GROUP BY event_type
+            SELECT o.event_type,count(*) AS pending,
+              count(*) FILTER (WHERE o.claim_until>:checked_at) AS claimed,
+              count(*) FILTER (WHERE o.claim_until<=:checked_at) AS expired_claims,
+              count(*) FILTER (WHERE o.claim_until IS NULL AND o.next_attempt_at>:checked_at)
+                AS retry_wait,
+              count(*) FILTER (WHERE o.claim_until IS NULL AND o.next_attempt_at<=:checked_at)
+                AS ready,
+              min(o.created_at) AS oldest_pending_at,
+              greatest(0,extract(epoch FROM (:checked_at-min(o.created_at)))::double precision)
+                AS oldest_pending_wait_seconds
+            FROM cr_current_research_outbox o
+            JOIN research_tasks t ON t.workspace_id=o.workspace_id AND t.id=o.task_id
+                AND t.current_run_id=o.run_id
+            WHERE o.workspace_id=:workspace AND o.published_at IS NULL
+              AND t.status IN ('queued','running','retry_wait')
+              AND NOT t.pause_requested AND NOT t.cancel_requested
+            GROUP BY ROLLUP(o.event_type)
             """),
             params,
-        ).mappings():
-            queues[f"research:{row['event_type']}"] = {
-                "pending": row["pending"],
-                "oldest_wait_seconds": row["oldest_wait_seconds"],
-            }
+        ).mappings()
+        queues = {}
+        for row in delivery_counts:
+            if row["event_type"] is None:
+                outbox = dict(row)
+                del outbox["event_type"]
+            else:
+                queues[f"research:{row['event_type']}"] = {
+                    "pending": row["pending"],
+                    "oldest_wait_seconds": row["oldest_pending_wait_seconds"],
+                }
         queues["job_discovery"] = dict(
             session.execute(
                 text("""

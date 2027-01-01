@@ -96,6 +96,14 @@ test("server failures surface their human message and code, never a silent succe
   } finally { restore(); }
 });
 
+test("a committed password change can require a new login", async () => {
+  const restore = withFetch(() => Response.json({ ...account, session_created: false }));
+  try {
+    const result = await changeAccountPassword("old-value", "New-Password-2026!");
+    assert.equal(result.session_created, false);
+  } finally { restore(); }
+});
+
 test("password change reports the server refusal instead of pretending to succeed", async () => {
   const restore = withFetch(() => Response.json(
     { error: { code: "PASSWORD_MANAGED_BY_IDENTITY_PROVIDER", message: "当前登录密码由组织身份服务管理，请在该服务中修改" } },

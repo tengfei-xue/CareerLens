@@ -55,17 +55,18 @@ export function confirmWorkspaceAccess(
   if (!shared.inflight) {
     const pending = request();
     shared.inflight = pending;
-    const clear = () => { if (shared.inflight === pending) shared.inflight = null; };
     pending.then((value) => {
+      if (shared.inflight !== pending) return;
+      shared.inflight = null;
       const entry: Entry = { value, at: Date.now() };
       shared.settled = entry;
       writeSession(entry);
-      clear();
     }, () => {
+      if (shared.inflight !== pending) return;
+      shared.inflight = null;
       // 确认失败必须作废旧结果：否则登出后刷新，页面还停在已登录的样子。
       shared.settled = null;
       try { window.sessionStorage.removeItem(SESSION_KEY); } catch { /* 没有可清的 */ }
-      clear();
     });
   }
   return shared.inflight;

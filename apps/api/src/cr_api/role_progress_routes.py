@@ -4,6 +4,7 @@ from collections.abc import Callable
 from typing import Annotated
 from uuid import UUID
 
+from cr_core.role_insights import role_insights
 from cr_core.role_progress import (
     BoardChanges,
     SaveReview,
@@ -27,6 +28,10 @@ def create_role_progress_router(
     require_write: Callable[[Request, str | None], None],
 ) -> APIRouter:
     router = APIRouter(prefix="/v1/roles")
+
+    @router.get("/insights")
+    async def insights(request: Request):
+        return await run_in_threadpool(role_insights, engine, identity_for(request))
 
     @router.get("/board")
     async def board(request: Request):

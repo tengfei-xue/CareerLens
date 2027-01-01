@@ -66,7 +66,7 @@ _SECTIONS = {
         WHERE workspace_id=:workspace AND owner_id=:actor ORDER BY role_id
     """,
     "interview_reviews": """
-        SELECT id,role_id,role_revision,revision,interview_date,round_name,outcome,notes,
+        SELECT id,role_id,role_revision,revision,interview_date,round_name,outcome,rejection_reason,notes,
                next_practice,updated_at FROM interview_reviews
         WHERE workspace_id=:workspace AND owner_id=:actor ORDER BY role_id,interview_date,id
     """,

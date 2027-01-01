@@ -13,6 +13,7 @@ import {
 } from "./role-match.ts";
 import { DEFAULT_FILTERS } from "./role-filter-data.ts";
 import {
+  asSavedRole,
   discoveryRoleView,
   formatCity,
   formatSalary,
@@ -160,6 +161,23 @@ test("已保存岗位视图在对照未就绪时不给出命中数与匹配度",
     created_at: "2026-12-19T00:00:00Z",
     archived: false,
   };
+  const comparison = { state: "ready" as const, error: null, requirements: [
+    { line: 1, text: "本科", status: "not_mentioned" as const, constraint: true, profile_entries: [] },
+    { line: 2, text: "团队合作", status: "not_mentioned" as const, soft_skill: true, profile_entries: [] },
+    { line: 3, text: "Java", status: "related_background" as const, profile_entries: [] },
+    { line: 4, text: "Go", status: "not_mentioned" as const, requirement_sha256: "b".repeat(64), profile_entries: [] },
+  ] };
+  const board = savedRoleView(role, comparison);
+  assert.equal(board.score, 50);
+  assert.equal(board.gaps, 1);
+  const recommendation = { ...board, key: "nowcoder:123", roleId: null, title: "招聘页新标题", salary: "10-20K", kind: "discovery" as const };
+  const saved = asSavedRole(recommendation, board);
+  assert.equal(saved.salary, recommendation.salary);
+  assert.equal(saved.title, role.title);
+  assert.equal(saved.matches[1]?.key, role.id + ":4:" + "b".repeat(64));
+  assert.deepEqual(saved.matches[1]?.selection, { role_id: role.id, requirement_line: 4, requirement_sha256: "b".repeat(64) });
+  assert.equal(saved.score, board.score);
+  assert.deepEqual(asSavedRole(recommendation, savedRoleView(role, { ...comparison, state: "loading" })).matches, []);
   const pending = savedRoleView(role, { state: "loading", error: null, requirements: [] });
   assert.equal(pending.score, null);
   assert.equal(pending.hits, 0);

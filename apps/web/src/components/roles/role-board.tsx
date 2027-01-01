@@ -1,10 +1,13 @@
 "use client";
 
+import type { GapSelection } from "../../lib/preparation-schedule-api";
+
 import { useState } from "react";
 import Link from "next/link";
 import { Scale } from "lucide-react";
 import { cn } from "../ui/lib/utils";
 import { BTN_GHOST, SURFACE_CARD } from "../ui/saas-surface";
+import { MAX_COMPARE_ROLES } from "../../lib/compare-limits";
 import { scorePillClass } from "../../lib/role-match";
 import { BOARD_COLUMNS, type BoardColumn } from "../../lib/role-board-store";
 import { formatCity, formatSalary, monogramOf, type RoleDetailView } from "../../lib/role-view";
@@ -65,14 +68,16 @@ export default function RoleBoard({
   onOpen: (key: string) => void;
   onColumn: (key: string, column: BoardColumn) => void;
   onAdd: () => void;
-  gaps: Array<{ key: string; text: string; roleTitle: string; company: string | null; evidence: string }>;
+  gaps: Array<{ key: string; selection?: GapSelection; text: string; roleTitle: string; company: string | null; evidence: string }>;
   practices: Record<string, PracticeState>;
-  onAddPractice: (rowKey: string, text: string) => void;
+  onAddPractice: (rowKey: string, selection?: GapSelection) => void;
   compareHref: string | null;
 }) {
   /* 待补重点默认只显示 3 条，其余的交给「展开全部」切换。 */
   const [gapsExpanded, setGapsExpanded] = useState(false);
   const visibleGaps = gapsExpanded ? gaps : gaps.slice(0, 3);
+  const comparing = cards.some((card) => card.role.comparison === "loading");
+  const incomplete = cards.some((card) => card.role.comparison !== "ready");
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-3">
@@ -206,7 +211,7 @@ export default function RoleBoard({
             {compareHref ? (
               <Link href={compareHref} className={`${BTN_GHOST} h-8 px-3 text-[12px] font-medium no-underline`}>
                 <Scale className="size-3.5 text-slate-500" />
-                横向对比 {cards.length} 个岗位
+                横向对比 {Math.min(cards.length, MAX_COMPARE_ROLES)} 个岗位
               </Link>
             ) : null}
           </div>
@@ -233,7 +238,7 @@ export default function RoleBoard({
                         <button
                           type="button"
                           disabled={practice.status === "adding"}
-                          onClick={() => onAddPractice(gap.key, gap.text)}
+                          onClick={() => onAddPractice(gap.key, gap.selection)}
                           className="shrink-0 cursor-pointer rounded bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-[#0066ff] transition-colors hover:bg-blue-100 disabled:cursor-not-allowed"
                         >
                           {practice.status === "adding" ? "正在加入…" : "+ 练习"}
@@ -262,7 +267,7 @@ export default function RoleBoard({
             </>
           ) : (
             <p className="m-0 rounded-xl bg-[#f8fafc] px-3.5 py-3 text-[12.5px] text-slate-500 ring-1 ring-slate-900/[0.06]">
-              看板内岗位目前没有待补充的要求。
+              {comparing ? "正在对照岗位要求…" : incomplete ? "部分岗位缺少可用的背景对照。" : "当前岗位没有待补充的可练习要求。"}
             </p>
           )}
         </div>

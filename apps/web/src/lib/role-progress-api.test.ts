@@ -1,15 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { boardColumns, fetchBoard, fetchReviews, pendingStages, practiceFromReview, saveBoard, saveReview, type Review } from "./role-progress-api.ts";
+import { boardColumns, fetchBoard, fetchReviews, fetchRoleInsights, pendingStages, practiceFromReview, saveBoard, saveReview, type Review } from "./role-progress-api.ts";
 
 const roleId = "10000000-0000-4000-8000-000000000001";
 const review: Review = { id: "20000000-0000-4000-8000-000000000002", revision: 1, round_name: "一面", interview_date: "2026-02-28", outcome: "pending", notes: "个人笔记", next_practice: "练习" };
 
 test("已同步的关注状态优先，仅导入当前账号仍在看板的旧分组", () => {
-  const board = { saved: { column: "关注中", revision: 3 } } as const;
-  const local = { saved: "已投递", current: "准备中", archived: "已投递", other: "已投递" } as const;
-  assert.equal(boardColumns(board, local).saved, "关注中");
-  assert.deepEqual(pendingStages(board, local, [{ id: "saved" }, { id: "current" }]), [{ roleId: "current", column: "准备中", revision: 0 }]);
+  const platform = "10000000-0000-5000-8000-000000000001";
+  const board = { [roleId]: { column: "关注中", revision: 3 } } as const;
+  const local = { [roleId]: "已投递", [platform]: "准备中" } as const;
+  assert.deepEqual(boardColumns(board), { [roleId]: "关注中" });
+  const roles = [{ id: roleId, source_kind: "manual" }, { id: platform, source_kind: "platform" }];
+  assert.deepEqual(pendingStages(board, local, roles), []);
+  assert.deepEqual(pendingStages({}, local, roles), [{ roleId, column: "已投递", revision: 0 }]);
+  assert.deepEqual(pendingStages({}, local, [{ id: platform, source_kind: "manual" }]), []);
+  assert.deepEqual(pendingStages({}, local, [{ id: roleId, source_kind: "platform" }]), []);
+  assert.deepEqual(pendingStages({}, local, []), []);
 });
 
 test("保存看板按岗位提交预期版本，缺失或错误的回执应失败", async (t) => {
@@ -57,4 +63,35 @@ test("复盘刷新后保留日程关联，编辑请求只提交可写内容", as
     return Response.json(review);
   });
   await saveReview(roleId, page.items[0]!.review);
+});
+
+test("岗位汇总一次读取可用报告与优先练习，拒绝越界统计和非法标识", async (t) => {
+  const summary = {
+    applied: 2, interviewed: 1, pending: 0, passed: 2, rejected: 1, offers: 1,
+    reasons: { technical: 1 }, reports: [{ role_id: roleId, task_id: review.id }],
+    priorities: [{ id: review.id, role_id: roleId, revision: 2, next_practice: "复习并发", occurrences: 3 }],
+  };
+  const request = t.mock.method(globalThis, "fetch", async (url: string) => {
+    assert.ok(String(url).endsWith("/v1/roles/insights"));
+    return Response.json(summary);
+  });
+  const read = () => fetchRoleInsights(new AbortController().signal);
+  const data = await read();
+  assert.equal(request.mock.callCount(), 1);
+  assert.equal(data.reports.get(roleId), "/research/" + review.id + "/report");
+  assert.deepEqual(data.priorities, summary.priorities);
+  assert.deepEqual(data.reasons, [{ label: "技术能力", count: 1 }]);
+  for (const invalid of [{ interviewed: 3 }, { offers: -1 }, { reasons: { unknown: 1 } },
+    { priorities: [{ ...summary.priorities[0], revision: 0 }] }, { reports: [{ role_id: roleId, task_id: "../" }] }]) {
+    request.mock.mockImplementation(async () => Response.json({ ...summary, ...invalid }));
+    await assert.rejects(read());
+  }
+});
+
+test("只有未通过的面试可以填写反馈原因", async (t) => {
+  const feedback: Review = { ...review, outcome: "rejected", rejection_reason: "communication" };
+  const request = t.mock.method(globalThis, "fetch", async () => Response.json(feedback));
+  assert.deepEqual(await saveReview(roleId, feedback), feedback);
+  request.mock.mockImplementation(async () => Response.json({ ...feedback, outcome: "offer" }));
+  await assert.rejects(saveReview(roleId, feedback));
 });

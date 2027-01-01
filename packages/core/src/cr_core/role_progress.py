@@ -5,7 +5,7 @@ from datetime import date
 from typing import Literal
 from uuid import UUID, uuid5
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import Engine, func, select
 from sqlalchemy.dialects.postgresql import distinct_on
 
@@ -43,8 +43,18 @@ class SaveReview(ProgressInput):
     interview_date: date
     round_name: str = Field(min_length=1, max_length=60)
     outcome: Literal["pending", "passed", "rejected", "offer"]
+    rejection_reason: (
+        Literal["technical", "experience", "communication", "role_fit", "hiring_change", "other"]
+        | None
+    ) = None
     notes: str = Field(default="", max_length=4000)
     next_practice: str = Field(default="", max_length=240)
+
+    @model_validator(mode="after")
+    def validate_reason(self):
+        if self.rejection_reason is not None and self.outcome != "rejected":
+            raise ValueError("Only rejected rounds have a rejection reason")
+        return self
 
     @field_validator("interview_date", mode="before")
     @classmethod
@@ -139,14 +149,15 @@ def _review(row):
         "interview_date": row.interview_date,
         "round_name": row.round_name,
         "outcome": row.outcome,
+        "rejection_reason": row.rejection_reason,
         "notes": row.notes,
         "next_practice": row.next_practice,
     }
 
 
-def _practice_id(row: InterviewReview) -> UUID:
+def review_practice_id(review_id: UUID, role_id: UUID, title: str) -> UUID:
     # Editing notes keeps the existing exercise. Changing the suggestion creates a new one.
-    return uuid5(row.id, f"{row.role_id}:{row.next_practice}")
+    return uuid5(review_id, f"{role_id}:{title}")
 
 
 def list_reviews(
@@ -173,7 +184,14 @@ def list_reviews(
         )
         return {
             "items": [
-                {**_review(row), "practice_added": str(_practice_id(row)) in active} for row in page
+                {
+                    **_review(row),
+                    "practice_added": str(
+                        review_practice_id(row.id, row.role_id, row.next_practice)
+                    )
+                    in active,
+                }
+                for row in page
             ],
             "has_more": len(rows) > 20,
         }
@@ -247,6 +265,6 @@ def practice_from_review(
         row = _current_review(session, identity, role_id, review_id, expected_revision)
         if not row.next_practice:
             raise RoleError("review_practice_empty")
-        item_id = _practice_id(row)
+        item_id = review_practice_id(row.id, row.role_id, row.next_practice)
         ensure_manual_practice(session, identity, item_id, role_id, row.next_practice)
         return {"item_id": item_id}

@@ -1,5 +1,7 @@
 "use client";
 
+import type { GapSelection } from "../../lib/preparation-schedule-api";
+
 import { useState } from "react";
 import Link from "next/link";
 import { AlertCircle, ArrowUpRight, Check, Plus } from "lucide-react";
@@ -24,7 +26,7 @@ export default function RoleDetailSections({
   filter: MatchFilter;
   onFilter: (filter: MatchFilter) => void;
   practices: Record<string, PracticeState>;
-  onAddPractice: (rowKey: string, text: string) => void;
+  onAddPractice: (rowKey: string, selection?: GapSelection) => void;
 }) {
   /* 已命中统一排在前面、待补充统一排在后面，组内保留原顺序；
      避免琥珀色的「待补充」夹在绿勾中间让人误读。 */
@@ -145,7 +147,7 @@ export default function RoleDetailSections({
                     <div className="flex items-start justify-between gap-2">
                       <div className="text-[12.5px] font-medium text-slate-900 [overflow-wrap:anywhere]">{row.text}</div>
                       {/* 待补充项右侧只放动作：没有「依据来源：待补充」这种占位。 */}
-                      {!row.hit ? (
+                      {!row.hit && role.roleId ? (
                         practice.status === "added" ? (
                           <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
                             <Check className="size-3" />
@@ -155,7 +157,7 @@ export default function RoleDetailSections({
                           <button
                             type="button"
                             disabled={practice.status === "adding"}
-                            onClick={() => onAddPractice(row.key, row.text)}
+                            onClick={() => onAddPractice(row.key, row.selection)}
                             className="inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-[#0066ff] transition-colors hover:bg-blue-100 disabled:cursor-not-allowed"
                           >
                             <Plus className="size-3" />

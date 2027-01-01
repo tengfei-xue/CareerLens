@@ -25,8 +25,8 @@ import {
   type JobIntentSuggestion,
   type RoleRecord,
 } from "../../lib/roles-api";
-import { latestRoleReports } from "../../lib/task-catalog";
-import { fetchSchedule, importRequirementItem, ScheduleApiError } from "../../lib/preparation-schedule-api";
+import InterviewSummary from "./role-insights";
+import { fetchSchedule, importDiagnosticGaps, type GapSelection, ScheduleApiError } from "../../lib/preparation-schedule-api";
 import { retryAfterSessionRace } from "../../lib/session-retry";
 import { EMPTY_PROFILE, fetchProfile, ProfileApiError, saveProfile, type PersonalProfile } from "../../lib/profile-api";
 import { rememberListQuery } from "../../lib/list-return";
@@ -88,10 +88,6 @@ function filterableOf(view: RoleDetailView): FilterableRole {
   };
 }
 
-/* 保存成功的推荐岗位立刻进前端状态：接口返回的已保存记录先挂在这里，
-   不等岗位列表重新拉取，右栏按钮、左栏徽标与看板计数马上同步。 */
-type SavedOverride = { record: RoleRecord; discoveryKey: string };
-
 export default function RolesWorkspace() {
   const searchParams = useSearchParams();
   const viewParam = searchParams.get("view");
@@ -109,7 +105,6 @@ export default function RolesWorkspace() {
   const [intent, setIntent] = useState<JobIntentSuggestion | null>(null);
   const [intentReady, setIntentReady] = useState(false);
   const [intentRefresh, setIntentRefresh] = useState(0);
-  const [reports, setReports] = useState<Map<string, string>>(new Map());
 
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [anchor, setAnchor] = useState<DetailAnchor>("jd");
@@ -123,7 +118,6 @@ export default function RolesWorkspace() {
   const [pasteError, setPasteError] = useState<string | null>(null);
   const [editing, setEditing] = useState<RoleRecord | null>(null);
   const [savingDiscovery, setSavingDiscovery] = useState<string | null>(null);
-  const [savedOverrides, setSavedOverrides] = useState<Record<string, SavedOverride>>({});
   /* 用户点过「刷新推荐」之后，已经进看板的岗位不再出现在推荐列表里，避免重复出现。
      没点过之前保持原样：保存成功的那一刻岗位仍留在列表里，选中项不会跳走。 */
   const [excludeSaved, setExcludeSaved] = useState(false);
@@ -192,8 +186,9 @@ export default function RolesWorkspace() {
     return () => { active = false; };
   }, [rolesRefresh]);
 
-  const progress = useRoleBoard(view === "pipeline", roles, rolesRefresh, showToast);
-  const { board } = progress;
+  const progress = useRoleBoard(roles, rolesRefresh, showToast);
+  const { board, insights } = progress;
+  const reports = insights?.reports;
 
   /* 已归档岗位在看板视图下读取一次：折叠条上要显示条数，展开后直接列出。 */
   useEffect(() => {
@@ -224,54 +219,20 @@ export default function RolesWorkspace() {
     return () => { active = false; };
   }, [intentRefresh]);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    void latestRoleReports(roles ?? [], signal).then((value) => {
-      if (!signal.aborted) setReports(value);
-    }).catch(() => { if (!signal.aborted) setReports(new Map()); });
-    return () => controller.abort();
-  }, [roles]);
-
   const comparisonInput = useCallback((key: string) => {
     const entry = comparisons.entryOf(key);
     if (!entry) return { state: "loading" as const, error: null, requirements: [] };
     return { state: entry.state, error: entry.error, requirements: entry.requirements };
   }, [comparisons]);
 
-  const savedViews = useMemo(() => {
-    const list = roles ?? [];
-    const known = new Set(list.map((role) => role.id));
-    const extras = Object.values(savedOverrides)
-      .filter((item) => !known.has(item.record.id))
-      .map((item) => item.record);
-    return [...list, ...extras].map((role) => {
-      const entry = comparisons.entryOf(`saved:${role.id}`);
-      /* 已保存岗位自己的对照结果优先；还没读回来时沿用同一份推荐记录的对照，
-         避免保存成功后命中数闪一下归零。 */
-      const override = savedOverrides[role.source_url ?? ""];
-      const fallback = override ? comparisons.entryOf(override.discoveryKey) : null;
-      const source = entry && entry.state !== "loading" ? entry : fallback ?? entry;
-      return savedRoleView(role, source
-        ? { state: source.state, error: source.error, requirements: source.requirements }
-        : { state: "loading", error: null, requirements: [] });
-    });
-  }, [roles, savedOverrides, comparisons]);
+  const boardViews = useMemo(() => (roles ?? []).map((role) =>
+    savedRoleView(role, comparisonInput("saved:" + role.id))), [roles, comparisonInput]);
 
   const savedBySource = useMemo(() => {
-    const map = new Map<string, RoleRecord>();
-    for (const role of roles ?? []) if (role.source_url) map.set(role.source_url, role);
-    for (const item of Object.values(savedOverrides)) if (item.record.source_url) map.set(item.record.source_url, item.record);
+    const map = new Map<string, RoleDetailView>();
+    for (const role of boardViews) if (role.sourceUrl && !map.has(role.sourceUrl)) map.set(role.sourceUrl, role);
     return map;
-  }, [roles, savedOverrides]);
-
-  /* 已进看板的岗位是否从推荐列表里排除，取决于用户是否刷新过推荐。 */
-  const hiddenSources = useMemo(() => {
-    if (!excludeSaved) return new Set<string>();
-    const hidden = new Set<string>();
-    for (const source of savedBySource.keys()) hidden.add(source);
-    return hidden;
-  }, [savedBySource, excludeSaved]);
+  }, [boardViews]);
 
   const discoveryViews = useMemo(() => {
     if (!discovery.comparisonAvailable) {
@@ -285,29 +246,15 @@ export default function RolesWorkspace() {
     const seen = new Set<string>();
     const merged: RoleDetailView[] = [];
     for (const view of discoveryViews) {
-      if (view.sourceUrl && hiddenSources.has(view.sourceUrl)) continue;
       const saved = view.sourceUrl ? savedBySource.get(view.sourceUrl) : undefined;
-      /* 已在看板里的推荐岗位：保留来源记录的展示内容，只把身份换成已保存岗位，
-         这样薪资、匹配度不会因为保存而凭空消失，选中项也不会跳走。 */
-      const savedComparison = saved ? comparisons.entryOf(`saved:${saved.id}`) : null;
-      const base = saved && view.kind === "discovery"
-        ? asSavedRole(view, saved.id, savedComparison && savedComparison.state !== "loading"
-          ? { state: savedComparison.state, error: savedComparison.error, requirements: savedComparison.requirements }
-          : { state: "loading", error: null, requirements: [] })
-        : view;
+      if (saved && excludeSaved) continue;
+      const base = saved ? asSavedRole(view, saved) : view;
       if (seen.has(base.key)) continue;
       seen.add(base.key);
       merged.push(base);
     }
     return merged;
-  }, [discoveryViews, hiddenSources, savedBySource, comparisons]);
-
-  /* 看板只放已保存的岗位：加入看板就是一次真实的保存，不在浏览器里伪造一份。 */
-  const boardViews = useMemo(() => {
-    const byKey = new Map<string, RoleDetailView>();
-    for (const view of savedViews) byKey.set(view.key, view);
-    return [...byKey.values()];
-  }, [savedViews]);
+  }, [discoveryViews, excludeSaved, savedBySource]);
 
   /* 排序按平滑后的命中比例（命中数 + 1）/（要求数 + 2）：1/1 = 100% 这种小样本
      不会压过真正对得上多条要求的岗位。没有对照结果的岗位排在最后。 */
@@ -368,8 +315,8 @@ export default function RolesWorkspace() {
 
   useEffect(() => {
     if (view !== "split" || !discovery.comparisonAvailable) return;
-    const visible = new Set(filteredSplit.slice(0, 12).map((item) => item.key));
-    if (selectedRole) visible.add(selectedRole.key);
+    const visible = new Set(filteredSplit.slice(0, 12).filter((item) => !item.roleId).map((item) => item.key));
+    if (selectedRole && !selectedRole.roleId) visible.add(selectedRole.key);
     for (const item of discovery.records) {
       if (visible.has("nowcoder:" + item.platform_job_id)) comparisons.ensureDiscovery(item);
     }
@@ -380,13 +327,13 @@ export default function RolesWorkspace() {
       .map((view) => ({
         role: view,
         column: boardColumnOf(board, boardKeyOf(view)),
-        reportHref: reports.get(view.roleId ?? ""),
+        reportHref: reports?.get(view.roleId ?? ""),
       }))
       .filter((card) => searchMatches({ title: card.role.title, company: card.role.company, text: `${card.role.duties.join(" ")} ${card.role.requirements.join(" ")}` }, query));
   }, [boardViews, board, reports, query]);
 
   const boardGaps = useMemo(() => {
-    const gaps: Array<{ key: string; text: string; roleTitle: string; company: string | null; evidence: string }> = [];
+    const gaps: Array<{ key: string; selection?: GapSelection; text: string; roleTitle: string; company: string | null; evidence: string }> = [];
     const seen = new Set<string>();
     for (const card of boardCards) {
       for (const row of card.role.matches) {
@@ -397,7 +344,7 @@ export default function RolesWorkspace() {
         const identity = row.text.replace(/\s+/g, "").toLocaleLowerCase();
         if (seen.has(identity)) continue;
         seen.add(identity);
-        gaps.push({ key: row.key, text: row.text, roleTitle: card.role.title, company: card.role.company, evidence: row.evidence ?? "" });
+        gaps.push({ key: row.key, selection: row.selection, text: row.text, roleTitle: card.role.title, company: card.role.company, evidence: row.evidence ?? "" });
       }
     }
     return gaps;
@@ -448,18 +395,16 @@ export default function RolesWorkspace() {
     });
   }
 
-  async function addPractice(rowKey: string, text: string) {
+  async function addPractice(rowKey: string, selection?: GapSelection) {
     if (practices[rowKey]?.status === "adding" || practices[rowKey]?.status === "added") return;
-    const [roleId, lineText] = rowKey.split(":");
-    const requirementLine = Number(lineText);
-    if (!roleId || !Number.isInteger(requirementLine) || requirementLine < 1) {
+    if (!selection) {
       setPractices((current) => ({ ...current, [rowKey]: { status: "failed", message: "这条要求尚未关联已保存岗位，请先加入看板。" } }));
       return;
     }
     setPractices((current) => ({ ...current, [rowKey]: { status: "adding", message: null } }));
     try {
       const schedule = await fetchSchedule();
-      await importRequirementItem(schedule.revision, roleId, requirementLine);
+      await importDiagnosticGaps(schedule.revision, [selection]);
       setPractices((current) => ({ ...current, [rowKey]: { status: "added", message: null } }));
       showToast("已将这条要求加入每日安排");
     } catch (cause) {
@@ -484,15 +429,9 @@ export default function RolesWorkspace() {
         showToast("这个岗位之前已移出看板，请到下方「已移出看板」里恢复。");
         return;
       }
-      /* 保存成功后立刻在前端状态里把这份推荐标记为已保存：选中项的 key 是来源链接，
-         不随记录 id 变化，所以右栏原地切成「开始准备此岗位 / 已在看板」，
-         左栏出现「关注中」徽标，看板计数同步 +1，不会跳到别的岗位。 */
-      setSavedOverrides((current) => ({
-        ...current,
-        [identityKey]: { record, discoveryKey: `nowcoder:${item.platform_job_id}` },
-      }));
+      setRoles((current) => [record, ...(current ?? []).filter((role) => role.id !== record.id)]);
       setSelectedKey(identityKey);
-      setRolesRefresh((value) => value + 1);
+      progress.reload();
       showToast("已加入「我的岗位看板」");
     } catch (cause) {
       const message = cause instanceof RoleApiError && ["JOB_POSTING_NOT_FOUND", "JOB_POSTING_VERSION_CONFLICT"].includes(cause.code ?? "")
@@ -532,7 +471,7 @@ export default function RolesWorkspace() {
       });
       setPasteOpen(false);
       setRolesRefresh((value) => value + 1);
-      setView("pipeline");
+      changeView("pipeline");
       showToast("岗位已加入「我的岗位看板」");
     } catch (cause) {
       if (input.mode === "url" && cause instanceof RoleApiError && cause.code) {
@@ -734,7 +673,7 @@ export default function RolesWorkspace() {
                   key={splitKeyOf(view)}
                   role={view}
                   selected={splitKeyOf(view) === selectedKey}
-                  boardLabel={view.roleId ? boardColumnOf(board, view.roleId) : null}
+                  boardLabel={view.roleId && !progress.loading && !progress.error ? boardColumnOf(board, view.roleId) : null}
                   onSelect={() => { setSelectedKey(splitKeyOf(view)); setMatchFilter("all"); setAnchor("jd"); }}
                   onSkip={() => skipRole(view)}
                 />
@@ -775,9 +714,9 @@ export default function RolesWorkspace() {
               filter={matchFilter}
               onFilter={setMatchFilter}
               practices={practices}
-              onAddPractice={(rowKey, text) => void addPractice(rowKey, text)}
+              onAddPractice={addPractice}
               inBoard={selectedRole?.kind === "saved"}
-              reportHref={reports.get(selectedRole?.roleId ?? "")}
+              reportHref={reports?.get(selectedRole?.roleId ?? "")}
               saving={savingDiscovery === selectedRole?.key}
               onSaveToBoard={selectedRole?.kind === "discovery" ? () => void saveDiscovery(selectedRole) : null}
               emptyHint={filteredSplit.length ? "请选择一个岗位查看详情" : "请放宽筛选条件或手动粘贴链接"}
@@ -786,6 +725,12 @@ export default function RolesWorkspace() {
         </section>
       ) : (
         <section className="space-y-4">
+          {roles?.length && progress.insightsError ? (
+            <div role="alert" className="text-[13px] text-slate-700">面试汇总与报告链接更新失败。<button type="button" onClick={progress.refreshInsights} className={BTN_GHOST}>重试</button></div>
+          ) : null}
+          {roles?.length && insights && !query.trim() && !progress.insightsError && !progress.error ? (
+            <InterviewSummary data={insights} roles={roles} refresh={progress.refreshInsights} />
+          ) : null}
           {progress.pending > 0 && !progress.error ? (
             <button type="button" disabled={progress.disabled} onClick={progress.sync} className={cn(BTN_GHOST, "text-[13px] text-[#0066ff]")}>
               同步本机进度（{progress.pending} 个岗位）
@@ -817,7 +762,7 @@ export default function RolesWorkspace() {
               onAdd={() => { setPasteError(null); setPasteOpen(true); }}
               gaps={boardGaps}
               practices={practices}
-              onAddPractice={(rowKey, text) => void addPractice(rowKey, text)}
+              onAddPractice={addPractice}
               compareHref={compareHref}
             />
           )}
@@ -867,13 +812,14 @@ export default function RolesWorkspace() {
       )}
 
       <RoleBoardDrawer
+        onReviewChanged={progress.refreshInsights}
         role={drawerRole}
         column={drawerRole ? boardColumnOf(board, boardKeyOf(drawerRole)) : "关注中"}
-        reportHref={reports.get(drawerRole?.roleId ?? "")}
+        reportHref={reports?.get(drawerRole?.roleId ?? "")}
         filter={matchFilter}
         onFilter={setMatchFilter}
         practices={practices}
-        onAddPractice={(rowKey, text) => void addPractice(rowKey, text)}
+        onAddPractice={addPractice}
         disabled={progress.disabled}
         onColumn={(column) => { if (drawerRole) progress.move(boardKeyOf(drawerRole), column); }}
         onEdit={drawerRole?.roleId ? () => {
@@ -909,6 +855,7 @@ export default function RolesWorkspace() {
                 description: record.description,
                 archived: true,
               });
+              setRoles((current) => current?.filter((role) => role.id !== record.id) ?? null);
               setRolesRefresh((value) => value + 1);
             } catch {
               showToast("移出看板没有成功，请检查连接后重试。");

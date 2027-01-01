@@ -1220,6 +1220,12 @@ def test_preparation_uses_frozen_publication_without_embedding_or_refetch(
     report = load_report(db.app, identity, UUID(task["task_id"]))
     assert report["body_json"]["adapter"] == "deterministic-copy-v1"
     assert report["role_id"] == draft["snapshot"]["role"]["id"]
+    from cr_core.role_insights import role_insights
+
+    assert role_insights(db.app, identity)["reports"] == [
+        {"role_id": report["role_id"], "task_id": UUID(task["task_id"])}
+    ]
+    assert not role_insights(db.app, new_identity(db))["reports"]
     prepared = report["body_json"]["preparation"]
     assert prepared["draft_id"] == draft["id"]
     assert prepared["draft_digest"] == draft["digest"]

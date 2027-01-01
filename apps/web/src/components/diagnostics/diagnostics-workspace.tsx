@@ -26,7 +26,7 @@ import { fetchJobIntent, type JobIntentSuggestion } from "../../lib/roles-api";
 import { fetchSchedule, importDiagnosticGaps, removeScheduleItems, ScheduleApiError, type Schedule } from "../../lib/preparation-schedule-api";
 import { retryAfterSessionRace } from "../../lib/session-retry";
 import { boardColumns, fetchBoard } from "../../lib/role-progress-api";
-import { BOARD_COLUMNS, boardColumnOf, readBoard, type BoardColumn } from "../../lib/role-board-store";
+import { BOARD_COLUMNS, boardColumnOf, type BoardColumn } from "../../lib/role-board-store";
 import {
   nextStepAdvice,
   priorityRoles,
@@ -67,6 +67,13 @@ function scorePillClass(score: number): string {
 
 const TIME = new Intl.DateTimeFormat("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
 const DATE = new Intl.DateTimeFormat("zh-CN", { month: "numeric", day: "numeric" });
+
+async function loadComparisons(signal?: AbortSignal) {
+  const [aggregate, progress] = await retryAfterSessionRace(() => Promise.all([
+    fetchDiagnosticsAggregate(signal, true), fetchBoard(signal),
+  ]));
+  return { aggregate, board: boardColumns(progress) };
+}
 
 function buildDiagnostics(aggregate: DiagnosticsAggregate | null, board: Record<string, BoardColumn>) {
   const diagnostics: Record<string, RoleDiagnostic> = {};
@@ -114,10 +121,10 @@ export default function DiagnosticsWorkspace() {
     const { signal } = controller;
     setLoadingComparisons(true);
     setComparisonError(null);
-    void retryAfterSessionRace(() => Promise.all([fetchDiagnosticsAggregate(signal, true), fetchBoard(signal)])).then(([value, progress]) => {
+    void loadComparisons(signal).then(({ aggregate, board }) => {
       if (signal.aborted) return;
-      setBoard(boardColumns(progress, readBoard()));
-      setAggregate(value);
+      setBoard(board);
+      setAggregate(aggregate);
     }).catch(() => {
       if (!signal.aborted) setComparisonError("岗位诊断暂时无法读取，请重试。");
     }).finally(() => { if (!signal.aborted) setLoadingComparisons(false); });
@@ -185,8 +192,7 @@ export default function DiagnosticsWorkspace() {
     setRerunning(true);
     setComparisonError(null);
     try {
-      const [current, progress] = await Promise.all([fetchDiagnosticsAggregate(undefined, true), fetchBoard()]);
-      const currentBoard = boardColumns(progress, readBoard());
+      const { aggregate: current, board: currentBoard } = await loadComparisons();
       setAggregate(current);
       setBoard(currentBoard);
       const records = buildDiagnostics(current, currentBoard);

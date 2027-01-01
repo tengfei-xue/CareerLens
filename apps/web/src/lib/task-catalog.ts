@@ -137,24 +137,3 @@ export function dropSupersededWaiting(waiting: OverviewTask[], results: Overview
     return finished === undefined || finished < Date.parse(row.updated_at);
   });
 }
-
-// Results are newest first. Stop as soon as all active roles have a readable report.
-export async function latestRoleReports(roles: { id: string }[], signal: AbortSignal): Promise<Map<string, string>> {
-  const missing = new Set(roles.map((role) => role.id));
-  const reports = new Map<string, string>();
-  const seen = new Set<string>();
-  let cursor: string | undefined;
-  while (missing.size && !signal.aborted) {
-    const page = await fetchResultCatalog({ cursor, signal, taskKind: "interview_preparation" });
-    for (const item of page.items) {
-      if (item.report_available && item.role_id && missing.delete(item.role_id)) {
-        reports.set(item.role_id, "/research/" + item.task_id + "/report");
-      }
-    }
-    if (!page.next_cursor) break;
-    cursor = page.next_cursor;
-    if (seen.has(cursor)) throw new Error("Repeated catalog cursor");
-    seen.add(cursor);
-  }
-  return reports;
-}

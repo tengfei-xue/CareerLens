@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import Engine, text
 
-from cr_core.research.tasks import ResearchTaskError
+from cr_core.research.errors import ResearchTaskError
 from cr_core.tenancy import WorkspaceContext, workspace_session
 
 
@@ -121,10 +121,56 @@ def _decode_cursor(value: str | None, results_only: bool, filter_digest: str):
         raise ResearchTaskError("invalid_catalog_cursor") from None
 
 
+# Both queries use the current run r and its owning task t. A model result
+# requires a publication linked to the exact report, even after a retry.
+_READABLE_REPORT = """
+EXISTS (
+    SELECT 1 FROM research_reports report
+    WHERE report.workspace_id=t.workspace_id AND report.task_id=t.id
+      AND report.run_id=r.id AND (
+        NOT (coalesce(r.input_snapshot->>'schema_version','')='profile-plan-v2'
+          OR t.model_ledger_required OR r.model_ledger_required
+          OR coalesce(r.graph_version,'')='research-model-v2')
+        OR EXISTS (
+            SELECT 1 FROM model_report_publications pub
+            WHERE pub.workspace_id=t.workspace_id AND pub.task_id=t.id
+              AND pub.run_id=r.id AND pub.report_id=report.id
+        )
+    )
+)
+"""
+
+
+def latest_role_reports(session, identity: WorkspaceContext) -> list[dict]:
+    """Project only one readable task identifier per owned preparation role."""
+    rows = session.execute(
+        text(f"""
+        SELECT DISTINCT ON (r.input_snapshot->'preparation'->>'role_id')
+               r.input_snapshot->'preparation'->>'role_id' AS role_id, t.id AS task_id
+        FROM research_tasks t JOIN research_runs r ON r.workspace_id=t.workspace_id
+            AND r.task_id=t.id AND r.id=t.current_run_id
+        WHERE t.workspace_id=:workspace AND t.owner_id=:actor AND t.removed_at IS NULL
+          AND t.status IN ('succeeded','partial') AND r.status=t.status
+          AND r.input_snapshot->'preparation'->>'role_id' IN (
+              SELECT role_id::text FROM (
+                  SELECT DISTINCT ON (role_id) role_id,archived FROM role_versions
+                  WHERE workspace_id=:workspace AND owner_id=:actor
+                  ORDER BY role_id,revision DESC
+              ) latest WHERE NOT archived
+          )
+          AND {_READABLE_REPORT}
+        ORDER BY r.input_snapshot->'preparation'->>'role_id',
+                 coalesce(r.finished_at,t.updated_at) DESC,t.id DESC
+    """),
+        {"workspace": identity.workspace_id, "actor": identity.actor_id},
+    )
+    return [dict(row) for row in rows.mappings()]
+
+
 def task_overview(engine: Engine, identity: WorkspaceContext) -> dict:
     with workspace_session(engine, identity, read_only=True) as session:
         rows = session.execute(
-            text("""
+            text(f"""
                 WITH owned_tasks AS NOT MATERIALIZED (
                     SELECT t.id AS task_id, t.goal, t.status, t.updated_at, r.finished_at, r.status AS run_status,
                            CASE WHEN t.status='waiting_user' THEN
@@ -141,20 +187,7 @@ def task_overview(engine: Engine, identity: WorkspaceContext) -> dict:
                                    THEN 'confirmation'
                                END
                            END AS pending_action,
-                           EXISTS (
-                               SELECT 1 FROM research_reports report
-                               WHERE report.workspace_id=t.workspace_id AND report.task_id=t.id
-                                 AND report.run_id=r.id AND (
-                                   NOT (coalesce(r.input_snapshot->>'schema_version','')='profile-plan-v2'
-                                     OR t.model_ledger_required OR r.model_ledger_required
-                                     OR coalesce(r.graph_version,'')='research-model-v2')
-                                   OR EXISTS (
-                                       SELECT 1 FROM model_report_publications pub
-                                       WHERE pub.workspace_id=t.workspace_id AND pub.task_id=t.id
-                                         AND pub.run_id=r.id AND pub.report_id=report.id
-                                   )
-                               )
-                           ) AS report_available
+                           {_READABLE_REPORT} AS report_available
                            , EXISTS (
                                SELECT 1 FROM research_tasks newer
                                WHERE newer.workspace_id=t.workspace_id

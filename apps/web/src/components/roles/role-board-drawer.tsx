@@ -1,5 +1,7 @@
 "use client";
 
+import type { GapSelection } from "../../lib/preparation-schedule-api";
+
 import SideDrawer from "../ui/overlays";
 import InterviewReviews from "./interview-reviews";
 import { cn } from "../ui/lib/utils";
@@ -11,6 +13,7 @@ import RoleDetailSections, { type MatchFilter, type PracticeState } from "./role
 /* 看板详情抽屉：留在当前页滑出，JD 在前、对照在后，不会跳回「发现与对照」。 */
 export default function RoleBoardDrawer({
   role,
+  onReviewChanged,
   column,
   disabled,
   reportHref,
@@ -24,13 +27,14 @@ export default function RoleBoardDrawer({
   onClose,
 }: {
   role: RoleDetailView | null;
+  onReviewChanged: () => void;
   column: BoardColumn;
   disabled: boolean;
   reportHref: string | undefined;
   filter: MatchFilter;
   onFilter: (filter: MatchFilter) => void;
   practices: Record<string, PracticeState>;
-  onAddPractice: (rowKey: string, text: string) => void;
+  onAddPractice: (rowKey: string, selection?: GapSelection) => void;
   onColumn: (next: BoardColumn) => void;
   onEdit?: () => void;
   onRemove: () => void;
@@ -113,7 +117,7 @@ export default function RoleBoardDrawer({
           </select>
         </div>
 
-        {role.roleId ? <InterviewReviews key={role.roleId} roleId={role.roleId} applied={column === "已投递"} /> : null}
+        {role.roleId ? <InterviewReviews onChanged={onReviewChanged} key={role.roleId} roleId={role.roleId} applied={column === "已投递"} /> : null}
 
         <RoleDetailSections
           role={role}

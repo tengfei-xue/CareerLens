@@ -439,6 +439,7 @@ class InterviewReview(Base):
     interview_date: Mapped[date] = mapped_column(Date)
     round_name: Mapped[str] = mapped_column(String(60))
     outcome: Mapped[str] = mapped_column(String(16))
+    rejection_reason: Mapped[str | None] = mapped_column(String(24))
     notes: Mapped[str] = mapped_column(String(4000))
     next_practice: Mapped[str] = mapped_column(String(240))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -458,6 +459,11 @@ class InterviewReview(Base):
         CheckConstraint(
             "outcome IN ('pending','passed','rejected','offer')",
             name="ck_interview_reviews_outcome",
+        ),
+        CheckConstraint(
+            "rejection_reason IS NULL OR (outcome='rejected' AND rejection_reason IN "
+            "('technical','experience','communication','role_fit','hiring_change','other'))",
+            name="ck_interview_reviews_reason",
         ),
         Index(
             "ix_interview_reviews_role",

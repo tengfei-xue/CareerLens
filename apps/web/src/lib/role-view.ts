@@ -2,10 +2,12 @@
    加上各自的背景对照结果，折算成同一份详情视图。
    页面与组件只负责渲染，不在这里发任何请求。 */
 
+import type { GapSelection } from "./preparation-schedule-api.ts";
 import { roleDiscoverySourceName, type JobPostingRecommendation, type RoleRecord, type RoleRequirement } from "./roles-api.ts";
 import { isThinSample, matchPercent, rankScore, requirementHits } from "./role-match.ts";
 
 export type RoleMatchRow = {
+  selection?: GapSelection;
   key: string;
   line: number;
   text: string;
@@ -134,7 +136,10 @@ export function matchRows(requirements: readonly RoleRequirement[], keyPrefix: s
       .map((entry) => entry.excerpt?.trim() ?? "")
       .find((value) => value.length > 0)) ?? null;
     return {
-      key: `${keyPrefix}:${item.line}`,
+      key: `${keyPrefix}:${item.line}` + (item.requirement_sha256 ? ":" + item.requirement_sha256 : ""),
+      selection: item.requirement_sha256 ? {
+        role_id: keyPrefix, requirement_line: item.line, requirement_sha256: item.requirement_sha256,
+      } : undefined,
       line: item.line,
       text: cleanRequirementText(item.text),
       hit: requirementHits(item),
@@ -326,7 +331,8 @@ function shortDate(value: string | null | undefined): string | null {
   return date.getFullYear() === new Date().getFullYear() ? monthDay : `${date.getFullYear()}年${monthDay}`;
 }
 
-function summarize(requirements: readonly RoleRequirement[], keyPrefix: string) {
+function summarize(rows: readonly RoleRequirement[], keyPrefix: string) {
+  const requirements = rows.filter((item) => !item.constraint && !item.soft_skill);
   const matches = matchRows(requirements, keyPrefix);
   const hits = matches.filter((row) => row.hit).length;
   return {
@@ -400,20 +406,18 @@ export function savedRoleView(
   };
 }
 
-/* 推荐岗位保存进看板后，展示内容仍然以来源记录为准：已保存记录没有薪酬、批次这些字段，
-   换成它会让列表行凭空少掉薪资与匹配度。这里只把身份换成已保存岗位（拿 roleId 就能
-   开始准备、显示「关注中」），对照结果就绪时再换用工作区的那一份。 */
-export function asSavedRole(
-  view: RoleDetailView,
-  roleId: string,
-  comparison: { state: ComparisonState; error: string | null; requirements: readonly RoleRequirement[] },
-): RoleDetailView {
-  const ready = comparison.state === "ready" ? summarize(comparison.requirements, view.key) : null;
+// Preserve discovery metadata but use the saved JD and its line numbers for practice.
+export function asSavedRole(discovery: RoleDetailView, saved: RoleDetailView): RoleDetailView {
   return {
-    ...view,
-    kind: "saved",
-    roleId,
-    ...(ready ? { ...ready, comparison: "ready" as const, comparisonError: null } : {}),
+    ...saved,
+    key: discovery.key,
+    salary: discovery.salary,
+    salaryBucket: discovery.salaryBucket,
+    meta: discovery.meta,
+    experience: saved.experience ?? discovery.experience,
+    education: saved.education ?? discovery.education,
+    industry: saved.industry ?? discovery.industry,
+    scale: saved.scale ?? discovery.scale,
   };
 }
 

@@ -1,5 +1,7 @@
 "use client";
 
+import type { GapSelection } from "../../lib/preparation-schedule-api";
+
 import Link from "next/link";
 import { ArrowRight, Bookmark, BookmarkCheck, FileText } from "lucide-react";
 import { cn } from "../ui/lib/utils";
@@ -31,7 +33,7 @@ export default function RoleDetailPane({
   filter: MatchFilter;
   onFilter: (filter: MatchFilter) => void;
   practices: Record<string, PracticeState>;
-  onAddPractice: (rowKey: string, text: string) => void;
+  onAddPractice: (rowKey: string, selection?: GapSelection) => void;
   /** 已保存岗位固定在看板里；发现岗位保存后才进入看板。 */
   inBoard: boolean;
   reportHref: string | undefined;

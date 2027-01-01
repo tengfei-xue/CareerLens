@@ -267,6 +267,7 @@ export async function fetchRole(id: string): Promise<RoleRecord> {
 }
 
 export type RoleRequirement = {
+  requirement_sha256?: string;
   line: number;
   text: string;
   status: "related_background" | "not_mentioned";

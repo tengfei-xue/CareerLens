@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, Plus } from "lucide-react";
 import { RoleApiError } from "../../lib/roles-api";
-import { deleteReview, fetchReviews, outcomes, practiceFromReview, saveReview, type Review } from "../../lib/role-progress-api";
+import { deleteReview, fetchReviews, outcomes, rejectionReasons, practiceFromReview, saveReview, type Review } from "../../lib/role-progress-api";
 import { cn } from "../ui/lib/utils";
 import { BTN_GHOST, BTN_PRIMARY, SAAS_INPUT } from "../ui/saas-surface";
 import { Dialog, DialogContent, DialogTitle } from "../ui/shadcn/dialog";
@@ -70,10 +70,16 @@ function ReviewEditor({ roleId, original, onClose }: { roleId: string; original:
           <fieldset disabled={saving} className="m-0 grid min-w-0 gap-4 border-0 p-0 text-[13px] text-slate-700">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label>面试日期<input className={field} type="date" required value={draft.interview_date} onChange={(e) => setDraft({ ...draft, interview_date: e.target.value })} /></label>
-              <label>面试结果<select className={field} value={draft.outcome} onChange={(e) => setDraft({ ...draft, outcome: e.target.value as Review["outcome"] })}>
+              <label>面试结果<select className={field} value={draft.outcome} onChange={(e) => setDraft({ ...draft, outcome: e.target.value as Review["outcome"], rejection_reason: null })}>
                 {Object.entries(outcomes).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
               </select></label>
             </div>
+            {draft.outcome === "rejected" ? <label>未通过原因（选填）
+              <select className={field} value={draft.rejection_reason ?? ""} onChange={(e) => setDraft({ ...draft, rejection_reason: (e.target.value || null) as Review["rejection_reason"] })}>
+                <option value="">未说明</option>
+                {Object.entries(rejectionReasons).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+            </label> : null}
             <label>面试轮次<input className={field} required maxLength={60} placeholder="例如，技术一面" value={draft.round_name} onChange={(e) => setDraft({ ...draft, round_name: e.target.value })} /></label>
             <label>复盘笔记<textarea className={field} rows={5} maxLength={4000} value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} /></label>
             <label>下一项练习<input className={field} maxLength={240} value={draft.next_practice} onChange={(e) => setDraft({ ...draft, next_practice: e.target.value })} /></label>
@@ -90,7 +96,7 @@ function ReviewEditor({ roleId, original, onClose }: { roleId: string; original:
   </>;
 }
 
-export default function InterviewReviews({ roleId, applied }: { roleId: string; applied: boolean }) {
+export default function InterviewReviews({ roleId, applied, onChanged }: { roleId: string; applied: boolean; onChanged: () => void }) {
   const [expanded, setExpanded] = useState<boolean | null>(null);
   const open = expanded ?? applied;
   const [editor, setEditor] = useState<Review | null>(null);
@@ -130,6 +136,7 @@ export default function InterviewReviews({ roleId, applied }: { roleId: string; 
           items: previous.items.map((row) => row.review.id === item.id ? { ...row, added: true } : row),
         }));
       }
+      onChanged();
     } catch (cause) { setError(failure(cause)); }
     finally { setBusy(false); }
   }
@@ -147,7 +154,7 @@ export default function InterviewReviews({ roleId, applied }: { roleId: string; 
       {data?.items.length === 0 ? <span className="text-[12px] text-slate-500">暂无复盘</span> : null}
       {data?.items.map(({ review: item, added }) => <article key={item.id} className="space-y-2 py-3 wrap-anywhere">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <strong>{item.round_name}</strong><time className="text-slate-500 tabular-nums">{item.interview_date}</time><span className="ml-auto text-[12px]">{outcomes[item.outcome]}</span>
+          <strong>{item.round_name}</strong><time className="text-slate-500 tabular-nums">{item.interview_date}</time><span className="ml-auto text-[12px]">{outcomes[item.outcome]}{item.rejection_reason && " · " + rejectionReasons[item.rejection_reason]}</span>
         </div>
         {item.notes ? <p className="m-0 whitespace-pre-wrap leading-relaxed">{item.notes}</p> : null}
         {item.next_practice ? <p className="m-0 mt-2 rounded-lg bg-slate-50 p-2"><span className="mr-2 text-slate-500">下一项练习</span>{item.next_practice}</p> : null}
@@ -166,7 +173,7 @@ export default function InterviewReviews({ roleId, applied }: { roleId: string; 
     </div> : null}
     {editor ? <ReviewEditor original={editor} roleId={roleId} onClose={(saved) => {
       setEditor(null);
-      if (saved) { setPage(0); setRetry((value) => value + 1); }
+      if (saved) { onChanged(); setPage(0); setRetry((value) => value + 1); }
     }} /> : null}
     {dialog}
   </section>;

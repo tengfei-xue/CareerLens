@@ -14,9 +14,11 @@ test("browser cleanup removes only the requested draft keys including role hando
     for (const key of group[kind]) stores[kind].setItem(key, "fixture");
   }
   stores.local.setItem("unrelated", "keep"); stores.session.setItem("unrelated", "keep");
+  stores.local.setItem("cr.workspace.role-board.v1", "legacy");
   assert.equal(inspectLocalData(stores).roles, "present");
   assert.equal(clearLocalData("roles", stores), true);
   assert.equal(inspectLocalData(stores).roles, "empty");
+  assert.equal(stores.local.getItem("cr.workspace.role-board.v1"), null);
   assert.equal(inspectLocalData(stores).tasks, "present");
   assert.equal(clearLocalData("all", stores), true);
   assert.ok(Object.values(inspectLocalData(stores)).every((state) => state === "empty"));

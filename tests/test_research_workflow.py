@@ -68,6 +68,7 @@ def test_confirmed_profile_plan_enters_real_run_and_records_failure_without_mode
     monkeypatch.setenv("research_model_dir", "")
     monkeypatch.setenv("chat_api_key", "")
     monkeypatch.setenv("embedding_provider", "")
+    monkeypatch.setenv("embedding_api_key", "")
     monkeypatch.setattr(
         "cr_core.research.workflow.storage_client",
         lambda _: pytest.fail("No storage access without model"),
@@ -264,7 +265,7 @@ def test_publication_error_is_failed_not_partial(db, tmp_path, monkeypatch):
     monkeypatch.setattr("cr_core.research.workflow.storage_client", lambda _: store.client)
     monkeypatch.setattr("cr_core.research.workflow.acquire_markdown", lambda _: snapshot)
     monkeypatch.setattr(
-        "cr_core.research.workflow.publish_bundle",
+        "cr_core.research.workflow.publish_snapshot",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(PublicationError("object_stage_failed")),
     )
     from cr_core.research.workflow import execute_claimed_run

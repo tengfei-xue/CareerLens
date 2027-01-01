@@ -6,10 +6,8 @@ import asyncio
 import json
 import logging
 import re
-import tempfile
 import time
 from contextlib import contextmanager
-from pathlib import Path
 from typing import Iterator
 from urllib.parse import quote
 from uuid import UUID
@@ -74,10 +72,10 @@ from cr_core.sources.embedding import (
 )
 from cr_core.sources.hybrid import search_hybrid
 from cr_core.sources.keywords import query_expression
-from cr_core.sources.markdown import chunk_markdown, load_bundle
-from cr_core.sources.publication import SnapshotObjects, publish_bundle
+from cr_core.sources.markdown import chunk_markdown
+from cr_core.sources.publication import SnapshotObjects, publish_snapshot
 from cr_core.sources.retrieval import EvidenceReference, read_evidence, search_keywords
-from cr_core.sources.snapshot import SourceError, save_snapshot
+from cr_core.sources.snapshot import SourceError
 from cr_core.storage import storage_client
 from cr_core.tenancy import (
     WorkspaceContext,
@@ -322,9 +320,52 @@ def _project_committed_unknown(
         raise original from None
 
 
+def _collect_model_evidence(
+    engine: Engine,
+    identity: WorkspaceContext,
+    lease: RunLease,
+    snapshot: ModelPlanSnapshot,
+    objects: SnapshotObjects,
+    started: float,
+) -> tuple[EvidenceReference, ...]:
+    def check_run() -> None:
+        assert_run_continues(engine, identity, lease, started)
+
+    content = snapshot.plan.content
+    if snapshot.preparation is not None:
+        with workspace_session(engine, identity, read_only=True) as session:
+            load_preparation_context(session, identity, snapshot)
+        source_version_ids = _frozen_preparation_sources(engine, identity, snapshot)
+        backend = None
+    else:
+        backend = create_embedding_backend()
+        source_version_ids = []
+        try:
+            source_urls = normalize_public_markdown_urls(content.source_urls)
+        except SourceError:
+            raise ResearchTaskError("invalid_sources") from None
+        for url in source_urls:
+            check_run()
+            source = acquire_markdown(url)
+            published = publish_snapshot(
+                source, chunk_markdown(source), engine, identity, objects, embedding=backend
+            )
+            source_version_ids.append(published.source_version_id)
+    return _retrieve_research_evidence(
+        engine,
+        identity,
+        content.research_questions + content.gap_questions,
+        backend,
+        top_k=lease.budget.get("max_results", 10),
+        source_version_ids=tuple(source_version_ids),
+        before_query=check_run,
+    )
+
+
 def _execute_model_v2_claimed_run(
     engine: Engine, identity: WorkspaceContext, lease: RunLease, settings: Settings
 ) -> dict:
+    started = time.monotonic()
     snapshot = ModelPlanSnapshot.model_validate(lease.input_snapshot)
     published = published_v2_result(engine, identity, lease.run_id)
     if published is not None:
@@ -339,7 +380,6 @@ def _execute_model_v2_claimed_run(
         return projection
     client = storage_client(settings)
     objects = SnapshotObjects(client, settings.minio_bucket)
-    started = time.monotonic()
     try:
         with checkpoint_for(settings, identity, lease) as saver:
             graph = build_model_v2_graph().compile(checkpointer=saver)
@@ -365,64 +405,7 @@ def _execute_model_v2_claimed_run(
                 validate_recovery_bindings(engine, identity, lease, prior, existing_seal_id)
 
             def collect() -> tuple[EvidenceReference, ...]:
-                if snapshot.preparation is not None:
-                    with workspace_session(engine, identity, read_only=True) as session:
-                        load_preparation_context(session, identity, snapshot)
-                    source_version_ids = _frozen_preparation_sources(engine, identity, snapshot)
-                    return _retrieve_research_evidence(
-                        engine,
-                        identity,
-                        snapshot.plan.content.research_questions
-                        + snapshot.plan.content.gap_questions,
-                        None,
-                        top_k=lease.budget.get("max_results", 10),
-                        source_version_ids=tuple(source_version_ids),
-                        before_query=lambda: assert_run_continues(engine, identity, lease, started),
-                    )
-                backend = create_embedding_backend()
-                source_version_ids: list[UUID] = []
-                try:
-                    source_urls = normalize_public_markdown_urls(snapshot.plan.content.source_urls)
-                except SourceError:
-                    raise ResearchTaskError("invalid_sources") from None
-                for url in source_urls:
-                    assert_run_continues(engine, identity, lease, started)
-                    source = acquire_markdown(url)
-                    with tempfile.TemporaryDirectory(prefix="cr-research-source-") as temp_dir:
-                        run_dir = save_snapshot(source, Path(temp_dir))
-                        bundle = chunk_markdown(source)
-                        with (run_dir / "chunks.json").open(
-                            "x", encoding="utf-8", newline="\n"
-                        ) as stream:
-                            stream.write(bundle.model_dump_json(indent=2))
-                        load_bundle(run_dir)
-                        published = publish_bundle(
-                            run_dir, engine, identity, objects, embedding=backend
-                        )
-                    source_version_ids.append(published.source_version_id)
-
-                assert_run_continues(engine, identity, lease, started)
-                hits = search_hybrid(
-                    engine,
-                    identity,
-                    "\n".join(
-                        snapshot.plan.content.research_questions
-                        + snapshot.plan.content.gap_questions
-                    ),
-                    backend,
-                    top_k=lease.budget.get("max_results", 10),
-                    source_version_ids=tuple(source_version_ids),
-                )
-                return tuple(
-                    EvidenceReference(
-                        source_id=hit.source_id,
-                        source_version_id=hit.source_version_id,
-                        chunk_id=hit.chunk_id,
-                        text=hit.text,
-                        locator=hit.locator,
-                    )
-                    for hit in hits
-                )
+                return _collect_model_evidence(engine, identity, lease, snapshot, objects, started)
 
             def checkpoint(step: str, state: dict) -> None:
                 validated = checkpoint_state(**state)
@@ -440,6 +423,7 @@ def _execute_model_v2_claimed_run(
                     collect=collect,
                     objects=objects,
                     checkpoint=checkpoint,
+                    started_at=started,
                 )
             )
         if result.status == "failed":
@@ -667,13 +651,9 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
                 if first_permanent_error is None:
                     first_permanent_error = exc
                 continue
-            with tempfile.TemporaryDirectory(prefix="cr-research-source-") as temp_dir:
-                run_dir = save_snapshot(snapshot, Path(temp_dir))
-                bundle = chunk_markdown(snapshot)
-                with (run_dir / "chunks.json").open("x", encoding="utf-8", newline="\n") as stream:
-                    stream.write(bundle.model_dump_json(indent=2))
-                load_bundle(run_dir)
-                published = publish_bundle(run_dir, engine, identity, objects, embedding=backend)
+            published = publish_snapshot(
+                snapshot, chunk_markdown(snapshot), engine, identity, objects, embedding=backend
+            )
             source_version_ids.append(published.source_version_id)
         if not source_version_ids:
             if first_permanent_error is not None:
@@ -785,15 +765,12 @@ def execute_claimed_run(engine: Engine, identity: WorkspaceContext, lease: RunLe
         RuntimeError,
         ValueError,
     ) as exc:
-        # A revoked source discovered while re-reading the seal must not destroy an
-        # existing, unpublished SUCCEEDED model result. Only the v2 route with that
-        # exact code and a database-confirmed SUCCEEDED operation is preserved; the
-        # original SourceError is re-raised after stopping for explicit keyed
-        # recovery, so the caller still sees a failure. Other errors keep their handling.
+        # A transient object read or revoked source can recover without another
+        # generation. Content/manifest mismatches still fail verification.
         if (
             v2
             and isinstance(exc, SourceError)
-            and exc.code == "evidence_unavailable"
+            and exc.code in {"evidence_unavailable", "object_read_unavailable"}
             and _has_unpublished_succeeded_model_result(engine, identity, lease)
         ):
             control = _stop_model_publish_or_finish_control(engine, identity, lease)

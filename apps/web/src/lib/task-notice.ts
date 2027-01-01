@@ -112,6 +112,7 @@ const explanations = new Map<string, Explanation>([
 ]);
 // 检索错误在运行页与恢复详情共享原因及处理方式。
 for (const [code, label, explanation] of [
+  ["object_read_unavailable", "资料读取超时或暂时不可用", ["暂时无法读取已保存的资料。", "请在存储服务恢复后重新核对资料。"]],
   ["model_unavailable", "检索配置未加载", ["执行进程未读取到检索模型配置。", "请核对模型设置中的检索配置及 Worker 启动环境。"]],
   ["embedding_credentials_missing", "检索密钥未配置", ["检索服务缺少密钥。", "请联系维护者核对检索服务的密钥配置。"]],
   ["embedding_api_unavailable", "检索服务不可用", ["检索服务暂时无法连接。", "请稍后重试，若持续失败请核对服务地址和网络。"]],
@@ -135,6 +136,10 @@ const unknown: Explanation = [
   "这次准备没有完成，系统也没能判断出具体原因。",
   "已确认的方案和回答都保留着，可以按相同岗位重新准备。如果连续出现，请保留这条任务的编号，交给维护者核对运行记录。",
 ];
+
+export function failureAdvice(code: string): Explanation {
+  return explanations.get(code) ?? unknown;
+}
 
 const NOTICE = "block my-4 rounded-control bg-surface-row px-4 py-3 text-13 leading-normal text-ink-secondary [&_p+p]:mt-2";
 
@@ -171,7 +176,7 @@ function noticeFor(status: TaskState | null, retryHint: "recovery" | "inline") {
       createElement("p", null, "已有记录会保留，系统会创建一条关联的新运行。"));
   }
   if (status.status !== "failed" || !status.error_code) return null;
-  const [reason, nextStep] = explanations.get(status.error_code) ?? unknown;
+  const [reason, nextStep] = failureAdvice(status.error_code);
   return createElement("div", { className: NOTICE, role: "alert" },
     createElement("p", null, status.error_code === "model_result_unknown" ? `本次准备已结束：${reason}` : `研究未完成：${reason}`),
     createElement("p", null, `下一步：${nextStep}`));

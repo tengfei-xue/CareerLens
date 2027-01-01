@@ -8,7 +8,7 @@ Provenance labels for every result in this module:
   ``verification.json``/``readback.json`` before use. Nothing is refetched.
 - acquire_markdown disk substitution: the ONLY replaced I/O is the network fetch.
   ``acquire_markdown`` returns the already-downloaded snapshot object; the real
-  save_snapshot/chunk_markdown/publish_bundle path still runs on the real bytes.
+  chunk_markdown/publish_snapshot path still runs on the real bytes.
 - SYNTHETIC object store: ``SyntheticS3`` in-memory client. No MinIO/S3 call.
 - Real PostgreSQL, real local ONNX embeddings, real PostgresSaver checkpoints.
 - NOT quality evaluation: no relevance, recall, ranking or answer-quality claim.

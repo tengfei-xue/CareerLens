@@ -2,7 +2,7 @@ import type { ModelPlan, ProfilePlan, ResearchStatus } from "./research-api.ts";
 import type { PreparationPlanReceipt } from "./roles-api.ts";
 import type { RolePreparationContext } from "./roles-api.ts";
 import type { TaskActivityEvent } from "./task-activity.ts";
-import { failureLabel } from "./task-notice.ts";
+import { failureAdvice, failureLabel } from "./task-notice.ts";
 
 export type TaskView = "plan" | "questions" | "running" | "paused" | "recovery" | "failed" | "completed";
 
@@ -83,13 +83,19 @@ export function taskExplanation(status: ResearchStatus | null): { title: string;
   if (status.status === "succeeded") return { title: "准备报告已生成", detail: "本次准备已完成，可以打开报告核对内容与引用。" };
   if (status.status === "partial") return { title: "准备报告已生成", detail: "报告只覆盖了本次可用资料，阅读时请先核对未覆盖的内容。" };
   if (status.status === "paused") return { title: "准备任务已暂停", detail: "已保存的内容会保留。继续后将接着处理尚未完成的步骤。" };
-  if (status.status === "reconciling") return { title: "这次结果尚未返回", detail: "本次不会自动生成报告。原任务记录已保留，可以按相同岗位重新准备。" };
+  if (status.status === "reconciling") return { title: "模型结果待核对", detail: "模型请求的结果暂时无法确认，费用预留已保留。可以结束这次准备，系统会保留记录。" };
   if (status.status === "cancelled") return { title: "准备任务已取消", detail: "本次没有生成报告，已保存的方案与记录仍然保留。" };
-  if (status.status === "retry_wait") return { title: "准备任务正在等待恢复", detail: "已保存的内容仍然保留，系统正在等待下一次处理。" };
-  if (status.status === "failed") return {
-    title: "准备任务中断了",
-    detail: `${status.error_code ? failureLabel(status.error_code) : "本次执行未能完成"}。已保存的方案、补充内容与执行记录都会保留${status.retry_available ? "，可以确认后从中断处继续。" : "。"}`,
+  if (status.status === "retry_wait") return {
+    title: "报告等待恢复发布",
+    detail: "分析结果已保存。请核对恢复条件，确认后将重新检查引用并发布报告，无需再次生成。",
   };
+  if (status.status === "failed") {
+    const code = status.error_code;
+    const retry = status.available_actions?.includes("retry") ?? status.retry_available;
+    const next = retry ? "确认重试将创建一次新的运行，并保留原记录。"
+      : code ? failureAdvice(code)[1] : "已保存的方案和回答会保留。";
+    return { title: "准备任务中断了", detail: (code ? failureLabel(code) : "本次执行未能完成") + "。" + next };
+  }
   if (status.status === "waiting_user") return { title: "等待补充经历", detail: "提交回答后将继续整理报告。" };
   if (status.status === "queued") return { title: "准备任务已排队", detail: "方案已确认，等待开始查阅资料。本页会自动更新状态。" };
   return { title: "正在整理面试重点与追问要点", detail: "你可以留在这里等结果，也可以稍后从准备记录回来。" };

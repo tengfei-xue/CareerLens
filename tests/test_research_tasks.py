@@ -1565,6 +1565,7 @@ def test_celery_worker_subprocess_records_durable_failure(db, monkeypatch):
     monkeypatch.setenv("research_model_dir", "")
     monkeypatch.setenv("chat_api_key", "")
     monkeypatch.setenv("embedding_provider", "")
+    monkeypatch.setenv("embedding_api_key", "")
     broker_url = os.environ.get("redis_url", "redis://127.0.0.1:6379/15")
     app.conf.update(broker_url=broker_url, result_backend=broker_url)
     event_id = None

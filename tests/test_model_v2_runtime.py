@@ -499,3 +499,47 @@ def test_platform_key_cannot_follow_a_previous_provider(monkeypatch):
     with pytest.raises(GenerationError, match="model_provider_changed") as error:
         _generation_config(config)
     assert error.value.outcome == "not_sent"
+
+
+@pytest.mark.parametrize("slow_step", ["collect_retrieve", "invoke_model"])
+def test_elapsed_task_budget_is_checked_after_slow_retrieval_or_final_checkpoint(
+    db, monkeypatch, slow_step
+):
+    import time
+    from types import SimpleNamespace
+
+    from cr_core.research import model_v2_runtime, run_leases
+
+    run = confirmed_run(db)
+    source = add_source(db, run.urls[0])
+    transport = StaticTransport(source.refs[0].text)
+    real_clock = time.monotonic
+    elapsed = 0
+    clock = SimpleNamespace(monotonic=lambda: real_clock() + elapsed)
+    monkeypatch.setattr(run_leases, "time", clock)
+    monkeypatch.setattr(model_v2_runtime, "time", clock)
+
+    def checkpoint(step, state):
+        nonlocal elapsed
+        if step == slow_step:
+            elapsed = run.lease.budget.get("timeout_seconds", 1200) + 1
+
+    with pytest.raises(ResearchTaskError, match="task_timeout"):
+        asyncio.run(
+            run_v2_once(
+                db.app,
+                db.a.context,
+                run.lease,
+                transport,
+                references=(source.refs[0],),
+                checkpoint=checkpoint,
+            )
+        )
+    assert transport.posts == 0
+    with db.owner.connect() as conn:
+        assert (
+            conn.scalar(
+                text("SELECT count(*) FROM tool_attempts WHERE run_id=:r"), {"r": run.run_id}
+            )
+            == 0
+        )

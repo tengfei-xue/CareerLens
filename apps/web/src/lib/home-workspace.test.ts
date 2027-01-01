@@ -402,5 +402,9 @@ test("首页优先继续正在进行或等待恢复的任务", () => {
     const current = task({ status, report_available: false });
     const action = nextAction({ overview: { ...empty, current }, schedule: schedule({ items: [] }), hasRoles: true, hasProfile: true });
     assert.equal(action?.primary.href, "/research/" + current.task_id);
+    if (status === "retry_wait") {
+      assert.equal(action?.primary.label, "核对恢复条件");
+      assert.match(action?.note ?? "", /确认发布/);
+    }
   }
 });

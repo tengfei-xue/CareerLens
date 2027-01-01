@@ -88,3 +88,11 @@ test("确认框仅能操作打开时的任务、运行和版本", () => {
   assert.ok(taskControls(failed, false).canRetry);
   assert.ok(!taskControls({ ...failed, available_actions: [] }, false).canRetry);
 });
+
+
+test("task route shows the actual recovery step and actionable retrieval failures", () => {
+  assert.match(taskExplanation(status("retry_wait")).detail, /核对恢复条件.*确认/);
+  assert.match(taskExplanation({ ...status("failed"), error_code: "embedding_api_rejected" }).detail, /模型、接口地址和密钥/);
+  assert.match(taskExplanation({ ...status("failed"), error_code: "object_read_unavailable" }).detail, /存储服务/);
+  assert.match(taskExplanation({ ...status("failed"), retry_available: true }).detail, /新的运行/);
+});

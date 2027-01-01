@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -109,8 +110,6 @@ def _renew(session, identity: WorkspaceContext, lease: RunLease, seconds: int) -
 def assert_run_continues(
     engine: Engine, identity: WorkspaceContext, lease: RunLease, started_at: float
 ) -> None:
-    import time
-
     if time.monotonic() - started_at > lease.budget.get("timeout_seconds", 1200):
         raise ResearchTaskError("task_timeout")
     with workspace_session(engine, identity) as session:

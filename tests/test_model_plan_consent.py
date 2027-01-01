@@ -1016,6 +1016,7 @@ def test_confirmed_v2_fails_closed_without_model_before_report(db, monkeypatch):
     # model key exported would otherwise take the network route first.
     monkeypatch.setenv("chat_api_key", "")
     monkeypatch.setenv("embedding_provider", "")
+    monkeypatch.setenv("embedding_api_key", "")
     result = execute_claimed_run(db.app, db.a.context, lease)
     assert result["error"] == "model_unavailable"
     assert get_model_plan(db.app, db.a.context, task_id)["task_status"] == "failed"

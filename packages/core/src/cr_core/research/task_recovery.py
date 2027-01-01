@@ -211,15 +211,16 @@ def fail_expired_run(
     expected_generation: int | None = None,
     expected_resume_no: int | None = None,
     expected_delivery_no: int | None = None,
+    expected_operation_id: UUID | None = None,
 ) -> bool:
-    """Close a lost worker's run after bounded Celery redelivery is exhausted."""
+    """Finalize an expired lease. Only a ledger-aware sweep can stop a finished operation."""
     with workspace_session(engine, identity) as session:
         row = session.execute(
             text("""
             SELECT t.id,t.cancel_requested,t.pause_requested,t.model_ledger_required task_model,
                 r.model_ledger_required run_model,r.graph_version,r.input_snapshot,r.generation,r.resume_no,
-                o.id operation_id,o.status operation_status,a.owner attempt_owner,
-                a.fencing_token attempt_fence,a.network_deadline
+                o.id operation_id,o.status operation_status,o.error_code operation_error,
+                a.owner attempt_owner,a.fencing_token attempt_fence,a.network_deadline
             FROM research_runs r
             JOIN research_tasks t ON t.workspace_id=r.workspace_id AND t.id=r.task_id
             LEFT JOIN tool_operations o ON o.workspace_id=r.workspace_id AND o.run_id=r.id
@@ -246,7 +247,11 @@ def fail_expired_run(
             latest_delivery_no = current_delivery_no(session, identity, run_id)
             if latest_delivery_no != expected_delivery_no:
                 return False
-        forced_status = None
+        if expected_operation_id is not None and row.operation_id != expected_operation_id:
+            return False
+        status = (
+            "cancelled" if row.cancel_requested else "paused" if row.pause_requested else "failed"
+        )
         if row.input_snapshot.get("schema_version") == "profile-plan-v2":
             if row.operation_status == "STARTED":
                 if (
@@ -271,30 +276,21 @@ def fail_expired_run(
             if row.operation_status == "UNKNOWN":
                 # The restricted UNKNOWN writer already owns task/run convergence.
                 return False
-            if row.operation_status == "SUCCEEDED":
-                if row.cancel_requested:
-                    forced_status = "cancelled"
-                elif row.pause_requested:
-                    forced_status = "paused"
-                else:
-                    # A new worker may publish the completed result without
-                    # issuing another model request.
+            if not row.cancel_requested and row.operation_status in {"SUCCEEDED", "FAILED"}:
+                # An exhausted delivery alone cannot choose the fate of a model
+                # result. The sweeper checked the current operation and publication.
+                if not row.pause_requested and expected_operation_id is None:
                     return False
-            elif row.operation_status == "FAILED":
-                if row.cancel_requested:
-                    forced_status = "cancelled"
-                elif row.pause_requested:
-                    forced_status = "failed"
-                else:
-                    return False
-        status = forced_status or (
-            "cancelled" if row.cancel_requested else ("paused" if row.pause_requested else "failed")
-        )
-        code = (
-            "task_cancelled"
-            if status == "cancelled"
-            else ("task_paused" if status == "paused" else "worker_lost")
-        )
+                if row.operation_status == "FAILED":
+                    status = "failed"
+                elif not row.pause_requested:
+                    status = "retry_wait"
+        code = {
+            "cancelled": "task_cancelled",
+            "paused": "task_paused",
+            "retry_wait": "model_publish_interrupted",
+            "failed": row.operation_error or "worker_lost",
+        }[status]
         session.execute(
             text("""
             UPDATE research_runs SET status=:status,lease_owner=NULL,lease_until=NULL,
@@ -310,40 +306,67 @@ def fail_expired_run(
             """),
             {"workspace": identity.workspace_id, "task": row.id, "run": run_id, "status": status},
         )
-        append_task_event(session, identity, row.id, run_id, status, {"error_code": code})
+        if status == "retry_wait":
+            append_task_event(
+                session,
+                identity,
+                row.id,
+                run_id,
+                "model_publish_blocked",
+                {"error_code": code, "operation_id": str(row.operation_id)},
+            )
+        else:
+            append_task_event(session, identity, row.id, run_id, status, {"error_code": code})
     return True
 
 
 def converge_expired_controlled_runs(
     engine: Engine, identity: WorkspaceContext, *, limit: int = 20
 ) -> int:
-    """Converge expired pause/cancel requests without relying on Celery retries."""
+    """Recover expired controls and durable sends even if the broker lost the message.
+
+    Exclude unfinished network requests before LIMIT. PREPARED operations with
+    no permit remain the responsibility of the normal bounded delivery scan.
+    """
     if type(limit) is not int or not 1 <= limit <= 20:
         raise ResearchTaskError("invalid_control_scan_limit")
     with workspace_session(engine, identity, read_only=True) as session:
         candidates = session.execute(
             text(
                 """
-                SELECT t.id,t.current_run_id
+                SELECT t.id,t.current_run_id,o.id AS operation_id
                 FROM research_tasks t
                 JOIN research_runs r ON r.workspace_id=t.workspace_id
                     AND r.id=t.current_run_id
+                LEFT JOIN tool_operations o ON o.workspace_id=r.workspace_id AND o.run_id=r.id
+                    AND o.task_id=t.id AND o.operation_slot='report.generate.v1'
+                LEFT JOIN tool_attempts a ON a.workspace_id=o.workspace_id
+                    AND a.operation_id=o.id AND a.attempt_no=1
                 WHERE t.workspace_id=:workspace AND t.owner_id=:actor
-                  AND t.status='running' AND r.status='running'
-                  AND r.lease_until<=now()
-                  AND (t.pause_requested OR t.cancel_requested)
+                  AND t.status='running' AND r.status='running' AND r.lease_until<=now()
+                  AND (o.status IS DISTINCT FROM 'STARTED' OR a.network_deadline<=now())
+                  AND (t.pause_requested OR t.cancel_requested OR (
+                      t.model_ledger_required AND r.model_ledger_required
+                      AND r.graph_version='research-model-v2'
+                      AND r.input_snapshot->>'schema_version'='profile-plan-v2'
+                      AND r.input_snapshot->'plan'->>'status'='confirmed'
+                      AND o.status IN ('STARTED','SUCCEEDED','FAILED')
+                      AND NOT EXISTS (SELECT 1 FROM model_report_publications p
+                          WHERE p.workspace_id=r.workspace_id AND p.run_id=r.id)
+                  ))
                 ORDER BY r.lease_until,t.id LIMIT :limit
                 """
             ),
             {"workspace": identity.workspace_id, "actor": identity.actor_id, "limit": limit},
         ).all()
     settled = 0
-    for task_id, run_id in candidates:
+    for task_id, run_id, operation_id in candidates:
         if fail_expired_run(
             engine,
             identity,
             run_id,
             expected_task_id=task_id,
+            expected_operation_id=operation_id,
         ):
             settled += 1
     return settled

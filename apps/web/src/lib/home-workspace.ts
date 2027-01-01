@@ -293,7 +293,7 @@ export type NextAction = {
 const ACTIVE_PREPARATIONS: Record<string, [string, string]> = {
   queued: ["排队中", "已进入队列，可以离开页面，稍后查看进度。"],
   running: ["准备中", "正在整理报告，完成后可在我的报告中查看。"],
-  retry_wait: ["等待重试", "系统将按计划重试，可以查看当前进度。"],
+  retry_wait: ["等待恢复", "分析结果已保存，请核对恢复条件并确认发布。"],
   paused: ["已暂停", "回到这次准备，查看暂停原因和可用操作。"],
   reconciling: ["核对中", "上次调用结果待核对，请先查看这次准备的处理状态。"],
 };
@@ -357,7 +357,7 @@ export function nextAction(input: {
     return {
       kind: "active", tag, note, title: goalSubject(active.goal),
       meta: "最近更新 " + homeTimestamp(active.updated_at),
-      primary: { href: "/research/" + active.task_id, label: active.status === "paused" ? "查看任务" : "查看进度" },
+      primary: { href: "/research/" + active.task_id, label: active.status === "retry_wait" ? "核对恢复条件" : active.status === "paused" ? "查看任务" : "查看进度" },
       secondary: { href: "/research/history", label: "准备记录" }, more: 0,
     };
   }

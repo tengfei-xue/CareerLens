@@ -689,3 +689,35 @@ def test_existing_unpublished_version_is_not_resumed_or_overwritten(db, artifact
         version = session.get(SourceVersion, version_id)
         assert version.index_status == "indexing" and version.published_at is None
         assert session.get(Source, source_id).active_version_id is None
+
+
+@pytest.mark.parametrize(
+    "failure,expected",
+    [
+        (TimeoutError(), "object_read_unavailable"),
+        (ClientError({"Error": {"Code": "SlowDown"}}, "GetObject"), "object_read_unavailable"),
+        (
+            ClientError({"ResponseMetadata": {"HTTPStatusCode": 503}}, "GetObject"),
+            "object_read_unavailable",
+        ),
+        (
+            ClientError({"Error": {"Code": "AccessDenied"}}, "GetObject"),
+            "object_verification_failed",
+        ),
+        (ClientError({"Error": {"Code": "NoSuchKey"}}, "GetObject"), "object_verification_failed"),
+    ],
+)
+def test_blob_storage_transient_failure_is_distinct_from_unverifiable_content(
+    db, artifact, monkeypatch, failure, expected
+):
+    client = SyntheticS3(db.app)
+    objects = SnapshotObjects(client, "synthetic-private-bucket")
+    run, _, _ = artifact()
+    published = publish_bundle(run, db.app, db.a.context, objects)
+
+    def fail(**kwargs):
+        raise failure
+
+    monkeypatch.setattr(client, "get_object", fail)
+    with pytest.raises(PublicationError, match=expected):
+        objects.load(db.a.context, published.object_reference)

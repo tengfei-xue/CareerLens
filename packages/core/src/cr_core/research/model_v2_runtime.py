@@ -78,7 +78,6 @@ from cr_core.research.tasks import (
     ResearchTaskError,
     RunLease,
     assert_run_continues,
-    renew_model_lease,
 )
 from cr_core.sources.publication import SnapshotObjects
 from cr_core.sources.retrieval import EvidenceReference, read_evidence
@@ -781,7 +780,9 @@ class _V2GraphRuntime:
         objects: SnapshotObjects | None,
         collect: Callable[[], tuple[EvidenceReference, ...]] | None,
         checkpoint: CheckpointCallback | None,
+        started_at: float,
     ) -> None:
+        self.started_at = started_at
         self.engine = engine
         self.identity = identity
         self.lease = lease
@@ -888,13 +889,13 @@ class _V2GraphRuntime:
 
     def _read_authorization(self, state: dict[str, Any]) -> dict[str, Any]:
         del state
-        assert_run_continues(self.engine, self.identity, self.lease, time.monotonic())
+        assert_run_continues(self.engine, self.identity, self.lease, self.started_at)
         self.authorization_config = _authorization_config(self.engine, self.identity, self.lease)
         return self._step("read_authorization", references=self.references)
 
     def _collect_retrieve(self, state: dict[str, Any]) -> dict[str, Any]:
         del state
-        assert_run_continues(self.engine, self.identity, self.lease, time.monotonic())
+        assert_run_continues(self.engine, self.identity, self.lease, self.started_at)
         if not self.references and self.collect is not None:
             self.references = tuple(self.collect())
         if not self.references:
@@ -908,7 +909,7 @@ class _V2GraphRuntime:
     def _seal_evidence(self, state: dict[str, Any]) -> dict[str, Any]:
         del state
         if self.seal_id is None:
-            assert_run_continues(self.engine, self.identity, self.lease, time.monotonic())
+            assert_run_continues(self.engine, self.identity, self.lease, self.started_at)
             if not self.references:
                 self.failure_code = "model_evidence_missing"
                 self.exception = GenerationError("model_evidence_missing", outcome="not_sent")
@@ -927,7 +928,7 @@ class _V2GraphRuntime:
 
     def _prepare_operation(self, state: dict[str, Any]) -> dict[str, Any]:
         del state
-        assert_run_continues(self.engine, self.identity, self.lease, time.monotonic())
+        assert_run_continues(self.engine, self.identity, self.lease, self.started_at)
         (
             self.prepared,
             self.prepared_report,
@@ -984,11 +985,7 @@ class _V2GraphRuntime:
             self.route_action = END
             return {}
 
-        assert_run_continues(self.engine, self.identity, self.lease, time.monotonic())
-        # Re-derive the lease immediately before the permit is taken: preparation
-        # and evidence sealing can consume the initial window, and the ledger
-        # rejects a start whose network deadline would outlive the lease.
-        renew_model_lease(self.engine, self.identity, self.lease)
+        assert_run_continues(self.engine, self.identity, self.lease, self.started_at)
         if self.prepared is None or self.prepared.operation_id != operation_id:
             (
                 self.prepared,
@@ -1011,6 +1008,9 @@ class _V2GraphRuntime:
             evidence_set_id=self.seal_id,
             operation_id=operation_id,
         )
+        # Writing the checkpoint or rebuilding a prepared payload can consume
+        # the remaining time. Check again before acquiring the paid permit.
+        assert_run_continues(self.engine, self.identity, self.lease, self.started_at)
         try:
             await execute_v2_once(
                 self.engine,
@@ -1154,7 +1154,10 @@ async def run_v2_once(
     objects: SnapshotObjects | None = None,
     collect: Callable[[], tuple[EvidenceReference, ...]] | None = None,
     checkpoint: CheckpointCallback | None = None,
+    started_at: float | None = None,
 ) -> V2ExecutionResult:
+    if started_at is None:
+        started_at = time.monotonic()
     snapshot = _snapshot(lease)
     published = published_v2_result(engine, identity, lease.run_id)
     if published is not None:
@@ -1173,6 +1176,7 @@ async def run_v2_once(
         objects=objects,
         collect=collect,
         checkpoint=checkpoint,
+        started_at=started_at,
     )
     initial = _checkpoint_value(
         identity,

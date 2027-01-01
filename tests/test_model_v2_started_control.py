@@ -180,7 +180,8 @@ def test_cr_app_cannot_write_reconciling_itself(db):
     assert ledger_state(db, run) == before
 
 
-def test_dispatcher_waits_for_network_deadline_then_converges_started_control(db):
+@pytest.mark.parametrize("cancel", [True, False], ids=["cancel", "lost-delivery"])
+def test_dispatcher_waits_for_network_deadline_then_converges_started_control(db, cancel):
     run, _, _, permit = started_v2(db)
     with workspace_session(db.app, db.a.context) as session:
         session.execute(
@@ -190,7 +191,14 @@ def test_dispatcher_waits_for_network_deadline_then_converges_started_control(db
             ),
             {"workspace": db.a.w, "run": run.run_id},
         )
-    request_cancel(db.app, db.a.context, run.task_id)
+    if cancel:
+        request_cancel(db.app, db.a.context, run.task_id)
+    else:
+        with db.owner.begin() as conn:
+            conn.execute(
+                text("UPDATE research_outbox_events SET published_at=now() WHERE run_id=:r"),
+                {"r": run.run_id},
+            )
 
     assert converge_expired_controlled_runs(db.app, db.a.context) == 0
     remaining = permit.network_deadline.timestamp() - time.time()

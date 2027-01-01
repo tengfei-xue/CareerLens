@@ -100,3 +100,36 @@ def test_control_failure_stops_before_search(monkeypatch):
             source_version_ids=("version",),
             before_query=stop,
         )
+
+
+def test_profile_v2_collection_splits_long_approved_questions_and_deduplicates(monkeypatch):
+    from cr_core.research import workflow
+
+    hit = reference("one")
+    questions = ["数据库事务隔离" * 48, "分布式系统恢复" * 45]
+    content = SimpleNamespace(
+        research_questions=questions[:1], gap_questions=questions[1:], source_urls=["url"]
+    )
+    snapshot = SimpleNamespace(plan=SimpleNamespace(content=content), preparation=None)
+    lease = SimpleNamespace(budget={"max_results": 2})
+    backend = CountingBackend()
+    calls, guards = [], []
+    monkeypatch.setattr(workflow, "create_embedding_backend", lambda: backend)
+    monkeypatch.setattr(workflow, "normalize_public_markdown_urls", lambda urls: urls)
+    monkeypatch.setattr(workflow, "acquire_markdown", lambda url: "source")
+    monkeypatch.setattr(workflow, "chunk_markdown", lambda source: "chunk")
+    monkeypatch.setattr(workflow, "publish_snapshot", lambda *args, **kwargs: hit)
+    monkeypatch.setattr(workflow, "assert_run_continues", lambda *args: guards.append(args[-1]))
+
+    def search(engine, identity, query, model, *, source_version_ids, top_k):
+        query_expression(query)
+        assert source_version_ids == (hit.source_version_id,) and top_k == 2
+        assert model.token_count(query) <= 128
+        calls.append(query)
+        return (hit,)
+
+    monkeypatch.setattr(workflow, "search_hybrid", search)
+    result = workflow._collect_model_evidence(None, None, lease, snapshot, None, 31.5)
+    assert len(calls) > 1 and "".join(calls) == "".join(questions)
+    assert guards == [31.5] * (len(calls) + 1)
+    assert len(result) == 1 and result[0].chunk_id == hit.chunk_id

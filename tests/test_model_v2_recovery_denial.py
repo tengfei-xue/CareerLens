@@ -551,3 +551,20 @@ def test_crashed_finalize_window_stops_when_recovered_lease_finds_revoked_eviden
     assert event_types(db, run) == [*reclaimed_events, "model_publish_blocked"]
     assert publish_state(db, run) == before_ledger
     assert report_counts(db, run) == (0, 0, 1)
+
+
+def test_transient_blob_read_after_a_successful_call_can_publish_without_another_post(
+    db, monkeypatch
+):
+    run, prepared, transport = succeeded_unpublished_run(db)
+    before = publish_state(db, run)
+    objects = patch_boundary(monkeypatch, db, load_code="object_read_unavailable")
+    with pytest.raises(SourceError, match="object_read_unavailable"):
+        workflow.execute_claimed_run(db.app, db.a.context, run.lease)
+    assert len(objects.calls) == 1 and run_state(db, run).task_status == "retry_wait"
+    assert publish_state(db, run) == before
+    resume_model_publish(db.app, db.a.context, run.task_id, run.run_id, "retry-temporary-storage")
+    lease = claim_run(db.app, db.a.context, run.run_id, "resumed-worker", expected_resume_no=1)
+    result = asyncio.run(run_v2_once(db.app, db.a.context, lease, transport))
+    assert result.status == "succeeded" and result.operation_id == prepared.operation_id
+    assert transport.posts == 1

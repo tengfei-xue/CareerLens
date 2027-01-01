@@ -17,7 +17,16 @@ from urllib.parse import quote
 from uuid import UUID, uuid4
 
 from botocore.client import BaseClient
-from botocore.exceptions import BotoCoreError, ClientError
+from botocore.exceptions import (
+    BotoCoreError,
+    ClientError,
+    ConnectionClosedError,
+    ConnectTimeoutError,
+    EndpointConnectionError,
+    IncompleteReadError,
+    ReadTimeoutError,
+    ResponseStreamingError,
+)
 from sqlalchemy import Engine, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
@@ -312,7 +321,28 @@ class SnapshotObjects:
             if manifest != expected:
                 raise PublicationError("object_manifest_mismatch")
             return snapshot, bundle, expected["index_config_version"]
-        except (BotoCoreError, ClientError, OSError, ValueError, KeyError, TypeError, SourceError):
+        except (
+            TimeoutError,
+            ConnectionError,
+            ConnectionClosedError,
+            ConnectTimeoutError,
+            EndpointConnectionError,
+            IncompleteReadError,
+            ReadTimeoutError,
+            ResponseStreamingError,
+        ):
+            raise PublicationError("object_read_unavailable") from None
+        except ClientError as exc:
+            code = exc.response.get("Error", {}).get("Code")
+            status = exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
+            if status in {408, 429, 500, 502, 503, 504} or code in {
+                "SlowDown",
+                "RequestTimeout",
+                "ServiceUnavailable",
+            }:
+                raise PublicationError("object_read_unavailable") from None
+            raise PublicationError("object_verification_failed") from None
+        except (BotoCoreError, OSError, ValueError, KeyError, TypeError, SourceError):
             raise PublicationError("object_verification_failed") from None
 
     def _read_equal(self, key: str, expected: bytes) -> None:

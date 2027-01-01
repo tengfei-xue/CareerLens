@@ -1,5 +1,6 @@
 """D2 recovery dispatch on real, disposable PostgreSQL; no broker or model calls."""
 
+import asyncio
 import os
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
@@ -17,6 +18,7 @@ from cr_core.research.tasks import (
     ResearchTaskError,
     claim_outbox,
     claim_run,
+    converge_expired_controlled_runs,
     create_task,
     dispatch_one,
     fail_expired_run,
@@ -1317,3 +1319,45 @@ def test_upgrade_0022_preserves_existing_result_ledger_and_outbox(db, monkeypatc
     finally:
         app.dispose()
         owner.dispose()
+
+
+def test_expired_unpublished_result_can_be_resumed_after_message_loss(db):
+    from cr_core.research.model_resume import get_model_publish_recovery
+    from cr_core.research.model_v2_runtime import run_v2_once
+
+    run, _, transport = succeeded_unpublished_run(db)
+    publish_initial_message(db, run)
+    before = preserved(db, run)
+    converge_expired_controlled_runs(db.app, db.a.context)
+    assert state(db, run)[0]["status"] == "running"
+    expire_confirmed_lease(db, run)
+    converge_expired_controlled_runs(db.app, db.b.context)
+    assert state(db, run)[0]["status"] == "running"
+    assert converge_expired_controlled_runs(db.app, db.a.context) >= 1
+    assert converge_expired_controlled_runs(db.app, db.a.context) == 0
+    assert state(db, run)[0]["status"] == "retry_wait"
+    assert preserved(db, run) == before
+    assert get_model_publish_recovery(db.app, db.a.context, run.task_id)["eligible"]
+    assert resume(db, run, uuid4().hex)["resume_no"] == 1
+    lease = claim_run(db.app, db.a.context, run.run_id, "recover-result", expected_resume_no=1)
+    result = asyncio.run(run_v2_once(db.app, db.a.context, lease, transport))
+    assert result.status == "succeeded" and transport.posts == 1
+
+
+def test_expired_model_failure_retains_ledger_error_after_message_loss(db):
+    from cr_core.research.generation import GenerationError
+    from cr_core.research.model_v2_runtime import run_v2_once
+    from test_model_graph_adapter import add_source
+    from test_model_v2_runtime import RejectedTransport
+
+    run = confirmed_run(db)
+    publish_initial_message(db, run)
+    source = add_source(db, run.urls[0])
+    transport = RejectedTransport()
+    with pytest.raises(GenerationError, match="model_output_rejected"):
+        asyncio.run(run_v2_once(db.app, db.a.context, run.lease, transport, references=source.refs))
+    expire_confirmed_lease(db, run)
+    assert converge_expired_controlled_runs(db.app, db.a.context) >= 1
+    task = get_task(db.app, db.a.context, run.task_id)
+    assert task["status"] == "failed" and task["error_code"] == "model_output_rejected"
+    assert transport.posts == 1

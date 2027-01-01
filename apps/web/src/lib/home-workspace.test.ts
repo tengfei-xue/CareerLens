@@ -6,6 +6,7 @@ import {
   homeMonthDay,
   homeProgress,
   homeReports,
+  reportCount,
   homeSteps,
   homeToday,
   homeWaiting,
@@ -387,4 +388,19 @@ test("短日期：只写月日，无效值不编造", () => {
   assert.equal(homeMonthDay("2026-12-19"), "12月19日");
   assert.equal(homeMonthDay("2026-01-05"), "1月5日");
   assert.equal(homeMonthDay("not-a-date"), "未记录");
+});
+
+test("首页区分报告总数与最近预览，直接打开最新一份报告", () => {
+  const results = [task(), task({ task_id: id(8) }), task({ task_id: id(7), updated_at: "2026-12-16T10:00:00Z" })];
+  assert.equal(reportCount({ ...empty, results }), null);
+  assert.equal(reportCount({ ...empty, results, report_count: 11 }), 11);
+  assert.equal(homeReports(results)[0]?.href, "/research/" + id(7) + "/report");
+});
+
+test("首页优先继续正在进行或等待恢复的任务", () => {
+  for (const status of ["running", "queued", "paused", "reconciling", "retry_wait"]) {
+    const current = task({ status, report_available: false });
+    const action = nextAction({ overview: { ...empty, current }, schedule: schedule({ items: [] }), hasRoles: true, hasProfile: true });
+    assert.equal(action?.primary.href, "/research/" + current.task_id);
+  }
 });

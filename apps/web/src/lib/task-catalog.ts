@@ -24,7 +24,7 @@ export type OverviewTask = {
   pending_action: "questions" | "review_questions" | "confirmation" | null; report_available: boolean;
 };
 
-type TaskOverview = { current: OverviewTask | null; waiting: OverviewTask[]; results: OverviewTask[]; blocked: OverviewTask[] };
+export type TaskOverview = { report_count?: number; current: OverviewTask | null; waiting: OverviewTask[]; results: OverviewTask[]; blocked: OverviewTask[] };
 
 function isOverviewTask(value: unknown): value is OverviewTask {
   if (!value || typeof value !== "object") return false;
@@ -46,6 +46,7 @@ export async function fetchTaskOverview(signal: AbortSignal): Promise<TaskOvervi
       !Array.isArray(data.waiting) || data.waiting.length > 8 ||
       !data.waiting.every((row: unknown) => isOverviewTask(row) && row.pending_action !== null) ||
       !Array.isArray(data.results) || data.results.length > 3 ||
+      (data.report_count !== undefined && (!Number.isSafeInteger(data.report_count) || data.report_count < data.results.length)) ||
       !data.results.every((row: unknown) => isOverviewTask(row) && row.report_available &&
         (row.status === "succeeded" || row.status === "partial")) ||
       !Array.isArray(data.blocked) || data.blocked.length > 5 ||

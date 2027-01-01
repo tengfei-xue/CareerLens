@@ -4,9 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check, Info } from "lucide-react";
 import Link from "../../components/research/task-history-link";
 import { cn } from "../ui/lib/utils";
-import { changeScheduleItem, fetchSchedule, importReportItem, importReportSchedule } from "../../lib/preparation-schedule-api";
+import { changeScheduleItem, fetchSchedule, importReportItem, importReportSchedule, removeScheduleItems } from "../../lib/preparation-schedule-api";
 import { evidenceForClaim } from "../../lib/report-view";
-import { actionRows, formatReportTime, focusItems, importedActionIds } from "../../lib/report-focus";
+import { actionRows, formatReportTime, focusItems, importedActionIds, removableReportPractice } from "../../lib/report-focus";
 import { fetchPreferences, type DisplayTimezone } from "../../lib/preferences-api";
 import type { ResearchReport } from "../../lib/research-api";
 import ReportOverviewView from "./report-overview-view";
@@ -134,6 +134,11 @@ export default function ReportDetailShell({
     setActionError("");
     try {
       const current = await fetchSchedule();
+      const practice = current.items.find((item) => item.id === scheduleItemId);
+      if (!practice || !removableReportPractice(practice, taskId)) {
+        showToast("这条练习已有进度或来自其他来源，请到每日安排中管理。", "info");
+        return;
+      }
       const saved = await changeScheduleItem(current.revision, scheduleItemId, "remove");
       const ids = await importedActionIds(saved.items, rows, report.role_id, taskId);
       setImportedIds(ids);
@@ -189,8 +194,6 @@ export default function ReportDetailShell({
     }
   }, [adding, report.role_id, rows, showToast, taskId]);
 
-  /* 页头「已全部加入」确认后的批量回退：现有接口一次移除一条，按最新 revision
-     顺序调用；中途失败时用最后一份真实计划刷新计数，不把部分移除当成完成。 */
   const removeAll = useCallback(async (): Promise<boolean> => {
     if (adding) return false;
     setAdding(true);
@@ -199,35 +202,17 @@ export default function ReportDetailShell({
     try {
       let saved = await fetchSchedule();
       const imported = await importedActionIds(saved.items, rows, report.role_id, taskId);
-      const scheduleIds = [...new Set(rows.flatMap((row) => {
-        const itemId = imported.get(row.key);
-        return itemId ? [itemId] : [];
-      }))];
-      let failure: unknown = null;
-      let removed = 0;
-      for (const itemId of scheduleIds) {
-        try {
-          saved = await changeScheduleItem(saved.revision, itemId, "remove");
-          removed += 1;
-        } catch (error) {
-          failure = error;
-          break;
-        }
-      }
-      const ids = await importedActionIds(saved.items, rows, report.role_id, taskId);
-      setImportedIds(ids);
-      if (failure !== null) {
-        const message = readableError(failure, "暂时无法移出全部练习，请重试。");
-        setActionError(message);
-        showToast(message, "warning");
-        return false;
-      }
+      const matched = new Set(imported.values());
+      const scheduleIds = saved.items.filter((item) => matched.has(item.id) && removableReportPractice(item, taskId))
+        .map((item) => item.id);
+      if (scheduleIds.length) saved = await removeScheduleItems(saved.revision, scheduleIds);
+      setImportedIds(await importedActionIds(saved.items, rows, report.role_id, taskId));
       setBlockedKeys(new Set());
       if (!scheduleIds.length) {
-        showToast("当前没有已加入的练习。", "info");
+        showToast("当前没有可移出的未处理建议。", "info");
         return true;
       }
-      showToast(`已从每日安排移出 ${removed} 项。`);
+      showToast(`已从每日安排移出 ${scheduleIds.length} 项。`);
       return true;
     } catch (error) {
       const message = readableError(error, "暂时无法移出全部练习，请重试。");
@@ -269,6 +254,7 @@ export default function ReportDetailShell({
               {company ? <span className="font-medium text-[#475569]">{company}</span> : null}
               {company ? <span aria-hidden="true" className="text-[#cbd5e1]">·</span> : null}
               <ReportVersionSelect
+                timezone={timezone}
                 taskId={taskId}
                 roleId={report.role_id ?? null}
                 title={title}

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState } from "react";
 import { ConfirmDialog } from "./ui/overlays";
 import { cn } from "./ui/lib/utils";
@@ -38,7 +39,7 @@ export default function ReportPlanAction({
     : pending === "remove"
       ? "正在移出…"
       : allJoined
-        ? "已全部加入"
+        ? "移出建议"
         : joined > 0
           ? `加入剩余 ${remaining} 项`
           : "加入每日安排";
@@ -69,10 +70,11 @@ export default function ReportPlanAction({
 
   return (
     <>
+      {joined > 0 ? <Link href="/preparation" className={cn(BTN_GHOST, "h-[33px] px-3 text-[12.5px] no-underline", FOCUS_RING)}>查看每日安排</Link> : null}
       <button
         type="button"
         disabled={disabled}
-        title={allJoined ? "点击可从每日安排移出全部练习" : undefined}
+        title={allJoined ? "移出本报告尚未处理的建议" : undefined}
         className={cn(
           allJoined
             ? cn(BTN_GHOST, "h-[33px] px-3.5 text-[12.5px] font-medium text-slate-600", FOCUS_RING)
@@ -87,14 +89,14 @@ export default function ReportPlanAction({
       </button>
       <ConfirmDialog
         open={confirmOpen}
-        title={`从每日安排移出全部 ${totalCount} 项？`}
-        confirmLabel={pending === "remove" ? "正在移出…" : "移出全部"}
+        title="移出本报告尚未处理的练习？"
+        confirmLabel={pending === "remove" ? "正在移出…" : "移出建议"}
         danger
         busy={pending === "remove"}
         onConfirm={() => void removeAll()}
         onClose={() => setConfirmOpen(false)}
       >
-        <p>这些练习会从每日安排中移除，之后仍可从这份报告重新加入。</p>
+        <p>仅移出本报告中尚未处理的建议。已编辑、已确认、已完成、已跳过和其他来源的练习会保留。</p>
       </ConfirmDialog>
     </>
   );

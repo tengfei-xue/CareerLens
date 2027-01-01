@@ -106,3 +106,21 @@ def test_reminders_are_optional_owner_scoped_and_do_not_duplicate(
         ),
     )
     assert [row["kind"] for row in list_task_reminders(db.app, owner)["items"]] == ["results"]
+    disabled = save_preferences(
+        db.app, owner, SavePreferences(expected_revision=3, notify_report_done=False)
+    )
+    assert not disabled["reminders"]["results"]
+    assert list_task_reminders(db.app, owner)["items"] == []
+    enabled = save_preferences(
+        db.app,
+        owner,
+        SavePreferences(
+            expected_revision=4,
+            notify_report_done=True,
+            reminders=TaskReminders(**disabled["reminders"]),
+        ),
+    )
+    assert enabled["reminders"]["results"] and enabled["preparation"]["notify_report_done"]
+    assert [row["task_id"] for row in list_task_reminders(db.app, owner)["items"]] == [
+        partial.task_id
+    ]

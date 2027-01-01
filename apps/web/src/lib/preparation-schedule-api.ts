@@ -1,12 +1,16 @@
 import { API_CREDENTIALS, API_ORIGIN as ORIGIN } from "./api-credentials.ts";
 import { editableTitle } from "./practice-label.ts";
-import { TIMEZONES, type DisplayTimezone } from "./preferences-api.ts";
+import { TIMEZONES, DAILY_MINUTES, type PreparationPreferences, type DisplayTimezone } from "./preferences-api.ts";
 import { readFetch } from "./read-retry.ts";
 
 export type Availability = { timezone: DisplayTimezone; start_date: string; target_date: string; daily_minutes: number; weekly_minutes: number; preferred_weekdays: number[] };
 export type FocusReference = { role_id: string; requirement_sha256: string };
-export type ScheduleItem = { id: string; title: string; instructions: string; estimated_minutes: number; priority: number; origin: "manual" | "report" | "requirement"; status: "suggested" | "accepted" | "completed" | "skipped"; scheduled_date: string | null; user_override: boolean; completion_note: string; completed_at: string | null; source_task_id: string | null; source_report_id: string | null; focus?: FocusReference };
-export type Schedule = { revision: number; availability: Availability | null; items: ScheduleItem[]; today: string; timezone: DisplayTimezone; updated_at: string | null; imported_count?: number; /* 移出后被本次导入复活的条数；后端没给时按 0 处理。 */ restored_count?: number; item_id?: string; capacity?: { limit: number; used: number; removed: number } };
+export type ScheduleItem = { section_kind?: "gap_report" | "skill_recommendations" | "interview_checklist"; manual_role_id?: string; id: string; title: string; instructions: string; estimated_minutes: number; priority: number; origin: "manual" | "report" | "requirement"; status: "suggested" | "accepted" | "completed" | "skipped"; scheduled_date: string | null; user_override: boolean; completion_note: string; completed_at: string | null; source_task_id: string | null; source_report_id: string | null; focus?: FocusReference };
+type PlanningDefaults = Pick<PreparationPreferences, "daily_minutes" | "preferred_days" | "notify_overdue"> & { timezone: DisplayTimezone };
+export type Schedule = {
+  planning_defaults?: PlanningDefaults;
+  report_roles?: Record<string, { role_id: string; title: string; company: string | null }>;
+  revision: number; availability: Availability | null; items: ScheduleItem[]; today: string; timezone: DisplayTimezone; updated_at: string | null; imported_count?: number; /* 移出后被本次导入复活的条数；后端没给时按 0 处理。 */ restored_count?: number; item_id?: string; capacity?: { limit: number; used: number; removed: number } };
 export type RoleFocus = { role_id: string; role_revision: number; role_sha256: string; profile_revision: number; profile_sha256: string };
 export type SchedulePreview = { revision: number; today: string; availability: Availability; items: ScheduleItem[]; preview_digest: string; changes: { item_id: string; previous_date: string | null; proposed_date: string | null }[]; unscheduled: { item_id: string; reason: string }[]; conflicts: { day: string; reason: string }[]; focused_item_ids?: string[]; role_focus?: RoleFocus };
 export type ScheduleEdit = { title: string; estimated_minutes: number; priority: number; scheduled_date: string | null };
@@ -39,6 +43,8 @@ function validRoleFocus(v: unknown): v is RoleFocus {
 }
 function validItem(v: unknown): v is ScheduleItem {
   if (!record(v)) return false;
+  if (v.section_kind !== undefined && (v.origin === "manual" || !["gap_report", "skill_recommendations", "interview_checklist"].includes(v.section_kind as string))) return false;
+  if (v.manual_role_id !== undefined && (v.origin !== "manual" || typeof v.manual_role_id !== "string" || !UUID.test(v.manual_role_id))) return false;
   const validSource = v.origin === "manual"
     ? v.source_task_id === null && v.source_report_id === null && v.focus === undefined
     : v.origin === "report"
@@ -48,6 +54,15 @@ function validItem(v: unknown): v is ScheduleItem {
 }
 export function parseSchedule(value: unknown): Schedule {
   if (!record(value) || !integer(value.revision, 0, 1000000000) || !(value.availability === null || validAvailability(value.availability)) || !Array.isArray(value.items) || value.items.length > 500 || !value.items.every(validItem) || new Set(value.items.map((i) => i.id)).size !== value.items.length || !validDay(value.today) || !TIMEZONES.some((z) => z.value === value.timezone) || !(value.updated_at === null || typeof value.updated_at === "string" && Number.isFinite(Date.parse(value.updated_at)))) throw new Error("练习计划数据格式无法识别");
+  const defaults = value.planning_defaults;
+  if (defaults !== undefined && (!record(defaults) || !TIMEZONES.some((zone) => zone.value === defaults.timezone) ||
+      !DAILY_MINUTES.some((minutes) => minutes === defaults.daily_minutes) || typeof defaults.notify_overdue !== "boolean" ||
+      !Array.isArray(defaults.preferred_days) || !defaults.preferred_days.length || !defaults.preferred_days.every((day) => integer(day, 1, 7)) ||
+      new Set(defaults.preferred_days).size !== defaults.preferred_days.length)) throw new Error("排期偏好格式无法识别");
+  const links = value.report_roles;
+  if (links !== undefined && (!record(links) || !Object.entries(links).every(([key, role]) => UUID.test(key) &&
+      record(role) && typeof role.role_id === "string" && UUID.test(role.role_id) && typeof role.title === "string" &&
+      (role.company === null || typeof role.company === "string")))) throw new Error("练习岗位格式无法识别");
   if (value.capacity !== undefined && (!record(value.capacity) || value.capacity.limit !== 500 || !integer(value.capacity.used, 0, 500) || !integer(value.capacity.removed, 0, value.capacity.used) || value.capacity.used - value.capacity.removed !== value.items.length)) throw new Error("练习计划容量数据格式无法识别");
   if (value.imported_count !== undefined && !integer(value.imported_count, 0, value.items.length)) throw new Error("练习计划加入数量无法识别");
   if (value.restored_count !== undefined && !integer(value.restored_count, 0, value.items.length)) throw new Error("练习计划恢复数量无法识别");
@@ -86,11 +101,23 @@ async function request(path = "", method = "GET", body?: unknown): Promise<unkno
   return response.json();
 }
 export async function fetchSchedule(): Promise<Schedule> { return parseSchedule(await request()); }
-export async function addScheduleItem(revision: number, item: { id: string; title: string; estimated_minutes: number; priority: number; scheduled_date: string | null }): Promise<Schedule> { return parseSchedule(await request("/items", "POST", { expected_revision: revision, ...item })); }
-export async function changeScheduleItem(revision: number, id: string, action: "edit" | "accept" | "complete" | "skip" | "reopen" | "remove", fields: Record<string, unknown> = {}): Promise<Schedule> {
+export async function addScheduleItem(revision: number, item: { id: string; title: string; estimated_minutes: number; priority: number; scheduled_date: string | null; role_id?: string | null }): Promise<Schedule> { return parseSchedule(await request("/items", "POST", { expected_revision: revision, ...item })); }
+export async function changeScheduleItem(revision: number, id: string, action: "edit" | "accept" | "complete" | "skip" | "reopen" | "remove" | "restore", fields: Record<string, unknown> = {}): Promise<Schedule> {
   if (!UUID.test(id)) throw new Error("任务标识无效");
   return parseSchedule(await request("/items/" + id, "PATCH", { ...fields, expected_revision: revision, action }));
 }
+export async function removeScheduleItems(revision: number, ids: string[]): Promise<Schedule> {
+  const item_ids = [...new Set(ids)];
+  if (!item_ids.length || item_ids.length > 500 || item_ids.some((id) => !UUID.test(id))) throw new Error("练习标识无效");
+  return parseSchedule(await request("/remove-items", "POST", { expected_revision: revision, item_ids }));
+}
+
+export type GapSelection = { role_id: string; requirement_line: number; requirement_sha256: string };
+export async function importDiagnosticGaps(revision: number, requirements: GapSelection[]): Promise<Schedule> {
+  if (!requirements.length || requirements.length > 500) throw new Error("单次可加入 1 至 500 项练习");
+  return parseSchedule(await request("/diagnostic-gaps", "POST", { expected_revision: revision, requirements }));
+}
+
 export async function previewSchedule(revision: number, availability: Availability, roleFocus?: RoleFocus): Promise<SchedulePreview> { return parsePreview(await request("/preview", "POST", { expected_revision: revision, availability, ...(roleFocus ? { role_focus: roleFocus } : {}) })); }
 export async function applySchedule(preview: SchedulePreview): Promise<Schedule> { return parseSchedule(await request("/apply", "POST", { expected_revision: preview.revision, availability: preview.availability, preview_digest: preview.preview_digest, role_focus: preview.role_focus })); }
 export async function importReportSchedule(revision: number, taskId: string): Promise<Schedule> {

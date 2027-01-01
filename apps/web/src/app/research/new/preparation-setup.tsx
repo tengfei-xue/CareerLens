@@ -9,6 +9,7 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../../components/ui/shadcn/dialog";
 import { BTN_GHOST, BTN_PRIMARY, SAAS_INPUT } from "../../../components/ui/saas-surface";
 import { cn } from "../../../components/ui/lib/utils";
+import { fetchPreferences } from "../../../lib/preferences-api";
 import { fetchProfile } from "../../../lib/profile-api";
 import { fetchSavedResources } from "../../../lib/saved-resources-api";
 import {
@@ -68,6 +69,14 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: {
   const [settings, setSettings] = useState(() => presetSettings("all"));
   const [memory, setMemory] = useState<MemoryReference[]>([]);
   const [notes, setNotes] = useState("");
+  const [savedFocus, setSavedFocus] = useState("");
+  useEffect(() => {
+    let active = true;
+    void fetchPreferences().then((preferences) => {
+      if (active) setSavedFocus(preferences.preparation.global_note.trim());
+    }).catch(() => { if (active) setSavedFocus(""); });
+    return () => { active = false; };
+  }, []);
   const [interviewDate, setInterviewDate] = useState("");
   const [dateOpen, setDateOpen] = useState(false);
   const [roleModalOpen, setRoleModalOpen] = useState(false);
@@ -376,6 +385,15 @@ export default function PreparationSetup({ roleId, draftId, newDraft }: {
         <div className="space-y-4 p-6 sm:p-7">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
             <label htmlFor="focus-input" className="text-[13px] font-semibold text-slate-900">这次想重点准备什么 <span className="ml-1 font-normal text-slate-400">选填</span></label>
+            {savedFocus && !notes.trim() ? (
+              <button type="button" disabled={busyAction !== null} className="cursor-pointer text-[13px] font-medium text-blue-700 hover:underline"
+                onClick={() => {
+                  if (savedFocus.length > 1000) { showToast("常用准备重点超过 1000 字，请先在偏好设置中精简。"); return; }
+                  setNotes(savedFocus);
+                  setReceipt(null);
+                  setError(null);
+                }}>填入常用重点</button>
+            ) : null}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {PREPARATION_PRESETS.map((item) => (

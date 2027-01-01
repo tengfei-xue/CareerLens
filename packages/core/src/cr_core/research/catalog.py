@@ -170,23 +170,23 @@ def task_overview(engine: Engine, identity: WorkspaceContext) -> dict:
                       AND t.removed_at IS NULL
                 )
                 (SELECT 'current' AS section, task_id, goal, status, updated_at, pending_action,
-                        report_available, updated_at AS section_at
+                        report_available, updated_at AS section_at, NULL::bigint AS report_count
                  FROM owned_tasks
                  ORDER BY (status IN ('waiting_user','queued','running','retry_wait','paused')
                            AND NOT superseded) DESC,
                           updated_at DESC, task_id DESC
                  LIMIT 1)
                 UNION ALL
-                (SELECT 'waiting', task_id, goal, status, updated_at, pending_action, report_available, updated_at
+                (SELECT 'waiting', task_id, goal, status, updated_at, pending_action, report_available, updated_at, NULL
                  FROM owned_tasks WHERE pending_action IS NOT NULL
                  ORDER BY updated_at DESC, task_id DESC LIMIT 8)
                 UNION ALL
-                (SELECT 'results', task_id, goal, status, updated_at, pending_action, report_available, finished_at
+                (SELECT 'results', task_id, goal, status, updated_at, pending_action, report_available, finished_at, count(*) OVER ()
                  FROM owned_tasks
                  WHERE status IN ('succeeded','partial') AND run_status=status AND report_available
                  ORDER BY finished_at DESC NULLS LAST, task_id DESC LIMIT 3)
                 UNION ALL
-                (SELECT 'blocked', task_id, goal, status, updated_at, pending_action, report_available, updated_at
+                (SELECT 'blocked', task_id, goal, status, updated_at, pending_action, report_available, updated_at, NULL
                  FROM owned_tasks
                  WHERE status IN ('reconciling','retry_wait') AND NOT superseded
                  ORDER BY updated_at DESC, task_id DESC LIMIT 5)
@@ -194,11 +194,14 @@ def task_overview(engine: Engine, identity: WorkspaceContext) -> dict:
                 """),
             {"workspace": identity.workspace_id, "actor": identity.actor_id},
         ).mappings()
-        overview = {"current": None, "waiting": [], "results": [], "blocked": []}
+        overview = {"current": None, "waiting": [], "results": [], "blocked": [], "report_count": 0}
         for result in rows:
             item = dict(result)
             section = item.pop("section")
             item.pop("section_at")
+            count = item.pop("report_count")
+            if section == "results":
+                overview["report_count"] = count
             if section == "current":
                 overview[section] = item
             else:

@@ -3,7 +3,7 @@
    页面负责取数与渲染，换算规则集中在这里，便于单独验证。 */
 
 import { goalSubject } from "./goal-label.ts";
-import { dropSupersededWaiting, type OverviewTask } from "./task-catalog.ts";
+import { dropSupersededWaiting, type OverviewTask, type TaskOverview } from "./task-catalog.ts";
 import {
   scheduleWeek,
   scheduleWeekItems,
@@ -12,12 +12,13 @@ import {
 } from "./preparation-schedule-api.ts";
 import type { DiagnosticList } from "./diagnostic-api.ts";
 
-export type HomeOverview = {
-  current: OverviewTask | null;
-  waiting: OverviewTask[];
-  results: OverviewTask[];
-  blocked: OverviewTask[];
-};
+export type HomeOverview = TaskOverview;
+
+export function reportCount(overview: HomeOverview | null): number | null {
+  if (!overview) return null;
+  // Older API responses only contain a three-row preview.
+  return overview.report_count ?? (overview.results.length < 3 ? overview.results.length : null);
+}
 
 /* null 表示这一项没读到：既不能说已完成，也不能说没开始。 */
 export type HomeSetup = {
@@ -25,7 +26,7 @@ export type HomeSetup = {
   hasRoles: boolean | null;
   /* 岗位数只用于老用户的进度摘要；读不到时为 null，摘要就不冒充一个数字。 */
   rolesCount?: number | null;
-  diagnostics: DiagnosticList | null;
+  diagnostics?: DiagnosticList | null;
 };
 
 const WEEKDAYS = ["一", "二", "三", "四", "五", "六", "日"];
@@ -136,8 +137,8 @@ export function homeSteps(input: {
   const { setup, overview, schedule } = input;
   const diagnostics = setup?.diagnostics ?? null;
   const executed = diagnostics?.items.filter((item) => item.state === "executed").length ?? 0;
-  const reports = overview?.results.length ?? 0;
-  const active = overview ? (overview.current ? 1 : 0) + overview.waiting.length : 0;
+  const reports = reportCount(overview);
+  const active = overview && (overview.waiting.length || activePreparation(overview));
   const scheduled = schedule?.items.filter((item) => item.scheduled_date && item.status !== "skipped").length ?? 0;
   const backlog = schedule ? homeBacklog(schedule) : 0;
   const steps: HomeStep[] = [
@@ -146,9 +147,9 @@ export function homeSteps(input: {
     step("diagnostics", !diagnostics ? "unknown" : executed ? "done" : "todo",
       executed ? `已完成 ${executed} 次` : diagnostics && diagnostics.items.length ? `${diagnostics.items.length} 条待处理` : "待开始"),
     // 还没有可读报告时，「我的报告」是空的：这一步改去准备记录，那里能看到进行中和没生成报告的任务。
-    step("reports", !overview ? "unknown" : reports ? "done" : "todo",
-      reports ? `${reports} 份报告` : active ? "进行中" : "待开始",
-      reports ? "/results" : "/research/history"),
+    step("reports", !overview ? "unknown" : overview.results.length ? "done" : "todo",
+      reports === null ? "已有报告" : reports ? `${reports} 份报告` : active ? "进行中" : "待开始",
+      overview?.results.length ? "/results" : "/research/history"),
     step("practice", !schedule ? "unknown" : scheduled ? "done" : "todo", scheduled ? `${scheduled} 项已排定` : backlog ? `${backlog} 项待安排` : "待安排"),
   ];
   const next = steps.findIndex((item) => item.status === "todo");
@@ -171,7 +172,7 @@ export function homeProgress(input: {
   const steps = homeSteps(input);
   const scheduled = schedule?.items.filter((item) => item.scheduled_date && item.status !== "skipped").length ?? 0;
   const backlog = schedule ? homeBacklog(schedule) : 0;
-  const reports = overview?.results.length ?? 0;
+  const reports = reportCount(overview);
   const rolesCount = setup?.rolesCount ?? null;
   const items: HomeProgressItem[] = [];
   if (setup?.hasProfile) items.push({ key: "profile", label: "背景已建", href: "/profile" });
@@ -242,6 +243,7 @@ export function homeToday(schedule: Schedule): HomeToday {
 }
 
 export type HomeReport = {
+  href: string;
   key: string;
   title: string;
   date: string;
@@ -265,6 +267,7 @@ export function homeReports(results: OverviewTask[], limit = 3): HomeReport[] {
     const newest = rows.at(-1)!;
     return {
       key: goal,
+      href: "/research/" + newest.task_id + "/report",
       title: goalSubject(goal),
       date: homeDate(newest.updated_at),
       versions: rows.length,
@@ -277,7 +280,7 @@ export function homeReports(results: OverviewTask[], limit = 3): HomeReport[] {
 export type HomeAction = { href: string; label: string };
 
 export type NextAction = {
-  kind: "confirm" | "today" | "guide";
+  kind: "confirm" | "today" | "guide" | "active";
   tag: string;
   title: string;
   meta: string | null;
@@ -286,6 +289,20 @@ export type NextAction = {
   secondary: HomeAction | null;
   more: number;
 };
+
+const ACTIVE_PREPARATIONS: Record<string, [string, string]> = {
+  queued: ["排队中", "已进入队列，可以离开页面，稍后查看进度。"],
+  running: ["准备中", "正在整理报告，完成后可在我的报告中查看。"],
+  retry_wait: ["等待重试", "系统将按计划重试，可以查看当前进度。"],
+  paused: ["已暂停", "回到这次准备，查看暂停原因和可用操作。"],
+  reconciling: ["核对中", "上次调用结果待核对，请先查看这次准备的处理状态。"],
+};
+
+function activePreparation(overview: HomeOverview): OverviewTask | undefined {
+  const current = overview.current;
+  if (current && Object.hasOwn(ACTIVE_PREPARATIONS, current.status)) return current;
+  return overview.blocked[0];
+}
 
 /* 只聚焦当前优先级最高的一件事：先处理卡住的准备，再做今天的练习，最后才给引导。
    准备任务或练习安排读不到时返回 null，让这张卡如实报错并提供重试，而不是猜一个"下一步"。 */
@@ -332,6 +349,16 @@ export function nextAction(input: {
       primary: { href: "/preparation", label: "开始今天的安排" },
       secondary: null,
       more: 0,
+    };
+  }
+  const active = activePreparation(overview);
+  if (active) {
+    const [tag, note] = ACTIVE_PREPARATIONS[active.status]!;
+    return {
+      kind: "active", tag, note, title: goalSubject(active.goal),
+      meta: "最近更新 " + homeTimestamp(active.updated_at),
+      primary: { href: "/research/" + active.task_id, label: active.status === "paused" ? "查看任务" : "查看进度" },
+      secondary: { href: "/research/history", label: "准备记录" }, more: 0,
     };
   }
   if (!schedule) return null;

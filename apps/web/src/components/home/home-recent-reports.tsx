@@ -44,7 +44,7 @@ export default function HomeRecentReports({
           {reports.map((report) => (
             <li key={report.key}>
               <Link
-                href="/results"
+                href={report.href}
                 className="group flex min-w-0 items-center justify-between gap-3 px-5 py-3.5 text-left no-underline transition-colors hover:bg-slate-50/90"
               >
                 <span className="min-w-0">
@@ -110,7 +110,7 @@ export default function HomeRecentReports({
             <span className="tabular-nums">{blocked.length} 项</span>
           </summary>
           <ul className="m-0 list-none p-0">
-            {blocked.slice(0, 3).map((row) => (
+            {blocked.map((row) => (
               <li key={row.task_id} className="flex min-w-0 items-center gap-4 border-b border-line-quiet py-2.5">
                 <span className="min-w-0 flex-1 truncate text-13 text-ink-secondary">{goalSubject(row.goal)}</span>
                 <Link

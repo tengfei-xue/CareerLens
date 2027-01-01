@@ -7,13 +7,16 @@ from typing import Annotated
 from uuid import UUID
 
 from cr_core.preparation_schedule_service import (
+    AddGaps,
     AddManual,
     ApplyPreview,
     ChangeItem,
     ImportReport,
     ImportReportItem,
     PreviewRequest,
+    RemoveItems,
     RequirementItem,
+    add_diagnostic_gaps,
     add_manual_item,
     add_requirement_item,
     apply_plan_preview,
@@ -22,6 +25,7 @@ from cr_core.preparation_schedule_service import (
     import_report_actions,
     import_report_item,
     preview_plan,
+    remove_schedule_items,
 )
 from cr_core.tenancy import WorkspaceContext
 from fastapi import APIRouter, Header, Request
@@ -61,6 +65,22 @@ def create_preparation_schedule_router(
         return await run_in_threadpool(
             change_schedule_item, engine, identity_for(request), item_id, payload
         )
+
+    @router.post("/v1/preparation-schedule/remove-items")
+    async def remove_items(
+        payload: RemoveItems, request: Request, origin: Annotated[str | None, Header()] = None
+    ):
+        require_write(request, origin)
+        return await run_in_threadpool(
+            remove_schedule_items, engine, identity_for(request), payload
+        )
+
+    @router.post("/v1/preparation-schedule/diagnostic-gaps")
+    async def add_gaps(
+        payload: AddGaps, request: Request, origin: Annotated[str | None, Header()] = None
+    ):
+        require_write(request, origin)
+        return await run_in_threadpool(add_diagnostic_gaps, engine, identity_for(request), payload)
 
     @router.post("/v1/preparation-schedule/preview")
     async def preview_preparation_schedule(

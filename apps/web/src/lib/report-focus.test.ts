@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  actionRows, backgroundTone, cleanOverviewItem, cleanOverviewSummary, focusItems, focusShortTitle, formatReportTime, importedActionIds, importedActionKeys, importedTitles, overviewSummary, splitAdvice,
+  actionRows, backgroundTone, cleanOverviewItem, cleanOverviewSummary, focusItems, focusShortTitle, formatReportTime, importedActionIds, importedActionKeys, importedTitles, removableReportPractice, overviewSummary, splitAdvice,
 } from "./report-focus.ts";
 import { parsePreparationReport } from "./preparation-report.ts";
 
@@ -211,4 +211,15 @@ test("练习要点只在自然句末或冒号边界拆分，找不到断点就�
   /* 英文句子也不硬切。 */
   const english = `Explain how ${"cache aside ".repeat(20)}works end to end without losing a single word of it`;
   assert.deepEqual(splitAdvice(english), { head: english, rest: "" });
+});
+
+test("报告只移出本任务中尚未处理的建议", () => {
+  const practice = { source_task_id: id, status: "suggested" as const, priority: 2, user_override: false };
+  assert.ok(removableReportPractice(practice, id));
+  assert.equal(removableReportPractice(practice, "another"), false);
+  assert.equal(removableReportPractice({ ...practice, user_override: true }, id), false);
+  assert.equal(removableReportPractice({ ...practice, priority: 1 }, id), false);
+  for (const status of ["accepted", "skipped", "completed"] as const) {
+    assert.equal(removableReportPractice({ ...practice, status }, id), false);
+  }
 });

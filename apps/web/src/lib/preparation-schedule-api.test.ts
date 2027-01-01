@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addScheduleItem, applySchedule, changeScheduleItem, fetchSchedule, importReportItem, importReportSchedule, importRequirementItem, parseSchedule, previewSchedule, scheduleEditChanges, scheduleEditDate, scheduleEditHint, scheduleEditSaveLabel, scheduleWeek, scheduleWeekItems, scheduleWeekMinutes, ScheduleApiError, validDay } from "./preparation-schedule-api.ts";
+import { importDiagnosticGaps, removeScheduleItems, addScheduleItem, applySchedule, changeScheduleItem, fetchSchedule, importReportItem, importReportSchedule, importRequirementItem, parseSchedule, previewSchedule, scheduleEditChanges, scheduleEditDate, scheduleEditHint, scheduleEditSaveLabel, scheduleWeek, scheduleWeekItems, scheduleWeekMinutes, ScheduleApiError, validDay } from "./preparation-schedule-api.ts";
 import { editableTitle } from "./practice-label.ts";
 
 const id = "00000000-0000-0000-0000-000000000001";
@@ -185,4 +185,22 @@ test("移出后被同一报告复活的条数如实透传", async () => {
     assert.throws(() => parseSchedule({ ...saved, restored_count: -1 }));
     assert.throws(() => parseSchedule({ ...saved, restored_count: 2 }));
   } finally { globalThis.fetch = prior; }
+});
+
+test("批量加入与撤销各提交一次，按修订号和练习 ID 保护并发变更", async () => {
+  const original = globalThis.fetch;
+  const requests: Request[] = [];
+  const requirements = [{ role_id: roleFocus.role_id, requirement_sha256: "e".repeat(64), requirement_line: 2 }];
+  try {
+    globalThis.fetch = async (url, init) => { requests.push(new Request(url, init)); return Response.json(saved); };
+    await importDiagnosticGaps(0, requirements);
+    await removeScheduleItems(1, [id, id]);
+    await assert.rejects(removeScheduleItems(1, []));
+    assert.equal(requests.length, 2);
+    assert.deepEqual(await requests[0]!.json(), { expected_revision: 0, requirements });
+    assert.deepEqual(await requests[1]!.json(), { expected_revision: 1, item_ids: [id] });
+    assert.throws(() => parseSchedule({ ...saved, items: [{ ...item, manual_role_id: 1 }] }));
+    assert.throws(() => parseSchedule({ ...saved, items: [{ ...item, section_kind: "gap_report" }] }));
+    assert.throws(() => parseSchedule({ ...saved, report_roles: { [id]: {} } }));
+  } finally { globalThis.fetch = original; }
 });

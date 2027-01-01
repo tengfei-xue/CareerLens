@@ -1,10 +1,12 @@
 import { API_CREDENTIALS, API_ORIGIN } from "./api-credentials.ts";
 import { readFetch } from "./read-retry.ts";
-import { matchRows, type RoleMatchRow } from "./role-view.ts";
+import { matchesSection } from "./report-focus.ts";
+import type { GapSelection, ScheduleItem } from "./preparation-schedule-api.ts";
 import type { DiagnosticGap, DiagnosticSnapshot, DimensionSummary, RoleDiagnostic } from "./diagnostics-aggregate.ts";
-import type { RoleRequirement } from "./roles-api.ts";
+import { validComparisonRequirements, type RoleRequirement } from "./roles-api.ts";
 
-type AggregateRole = { role_id: string; title: string | null; company: string | null; location: string | null; score: number | null; hits: number; gaps: number; total: number };
+type DiagnosticRequirement = RoleRequirement & { requirement_sha256: string };
+type AggregateRole = { requirements?: DiagnosticRequirement[]; role_id: string; title: string | null; company: string | null; location: string | null; score: number | null; hits: number; gaps: number; total: number };
 type AggregateDimension = { id: string; label: string; short: string; my_score: number | null; avg_requirement: number | null; requirement_count: number; role_count: number };
 type AggregateGap = { key: string; text: string; dimension: string; dimension_label: string; role_ids: string[]; role_titles: string[]; row_keys: string[]; priority: "high" | "medium"; prep_suggestion: string | null };
 export type DiagnosticsAggregate = { dimensions: AggregateDimension[]; gaps: AggregateGap[]; roles: AggregateRole[]; kpis: { score: number | null; role_count: number; hits: number; total: number; coverage: number | null } };
@@ -27,16 +29,17 @@ function stringList(value: unknown): string[] {
   if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) throw new Error("诊断数据格式无法识别");
   return value as string[];
 }
-async function request(path: string, body?: unknown): Promise<unknown> {
+async function request(path: string, body?: unknown, signal?: AbortSignal): Promise<unknown> {
   const response = await readFetch(API_ORIGIN + path, {
     method: body ? "POST" : "GET", cache: "no-store", credentials: API_CREDENTIALS,
     ...(body ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}),
-  }, { timeoutMs: 10000 });
+  }, { timeoutMs: 10000, signal });
   if (!response.ok) throw new Error("诊断服务暂时无法读取");
   return response.json();
 }
-export async function fetchDiagnosticsAggregate(signal?: AbortSignal): Promise<DiagnosticsAggregate> {
-  const data = object(await request("/v1/diagnostics/aggregate"));
+export async function fetchDiagnosticsAggregate(signal?: AbortSignal, includeRequirements = false): Promise<DiagnosticsAggregate> {
+  const path = "/v1/diagnostics/aggregate" + (includeRequirements ? "?include_requirements=true" : "");
+  const data = object(await request(path, undefined, signal));
   if (data.schema_version !== "role-diagnostic-aggregate-v1" || !Array.isArray(data.dimensions) || !Array.isArray(data.gaps) || !Array.isArray(data.roles)) throw new Error("诊断数据格式无法识别");
   const dimensions = data.dimensions.map((value): AggregateDimension => {
     const row = object(value);
@@ -49,7 +52,12 @@ export async function fetchDiagnosticsAggregate(signal?: AbortSignal): Promise<D
   });
   const roles = data.roles.map((value): AggregateRole => {
     const row = object(value);
-    return { role_id: text(row.role_id)!, title: text(row.title, true), company: text(row.company, true), location: text(row.location, true), score: count(row.score, true), hits: count(row.hits)!, gaps: count(row.gaps)!, total: count(row.total)! };
+    const requirements = row.requirements;
+    if (includeRequirements && (!validComparisonRequirements(requirements) ||
+        !requirements.every((item) => /^[0-9a-f]{64}$/.test(String(object(item).requirement_sha256))))) {
+      throw new Error("岗位对照数据格式无法识别");
+    }
+    return { ...(includeRequirements ? { requirements: requirements as DiagnosticRequirement[] } : {}), role_id: text(row.role_id)!, title: text(row.title, true), company: text(row.company, true), location: text(row.location, true), score: count(row.score, true), hits: count(row.hits)!, gaps: count(row.gaps)!, total: count(row.total)! };
   });
   const kpis = object(data.kpis);
   return { dimensions, gaps, roles, kpis: { score: count(kpis.score, true), role_count: count(kpis.role_count)!, hits: count(kpis.hits)!, total: count(kpis.total)!, coverage: count(kpis.coverage, true) } };
@@ -66,20 +74,31 @@ export function scopedAggregate(aggregate: DiagnosticsAggregate | null, roleIds:
     const hits = counts.reduce((sum, cell) => sum + cell!.hits, 0);
     return { dimension: row.id, label: row.label, short: row.short, coverage: requirementCount ? Math.round(hits / requirementCount * 100) : null, demand: roleIds.size && requirementCount ? Math.round(roleCount / roleIds.size * 100) : null, requirementCount, roleCount } as DimensionSummary;
   }).filter((row) => row.requirementCount > 0);
-  const gaps = aggregate.gaps.filter((gap) => gap.role_ids.some((id) => roleIds.has(id))).map((row): DiagnosticGap => ({
-    key: row.key, text: row.text, dimension: row.dimension as DiagnosticGap["dimension"], dimensionLabel: row.dimension_label,
-    roleIds: row.role_ids.filter((id) => roleIds.has(id)), roleTitles: row.role_titles, rowKeys: row.row_keys, priority: row.priority,
-    ...(row.prep_suggestion?.trim() ? { prepSuggestion: row.prep_suggestion } : {}),
-  }));
+  const gaps = aggregate.gaps.flatMap((row): DiagnosticGap[] => {
+    const selected = row.role_ids.filter((id) => roleIds.has(id));
+    if (!selected.length) return [];
+    return [{
+      key: row.key, text: row.text, dimension: row.dimension as DiagnosticGap["dimension"], dimensionLabel: row.dimension_label,
+      roleIds: selected,
+      roleTitles: row.role_titles.filter((_, index) => roleIds.has(row.role_ids[index]!)),
+      rowKeys: row.row_keys.filter((key) => selected.includes(key.split(":")[0]!)),
+      priority: selected.length >= 2 ? "high" : "medium",
+      ...(row.prep_suggestion?.trim() ? { prepSuggestion: row.prep_suggestion } : {}),
+    }];
+  }).sort((left, right) => right.roleIds.length - left.roleIds.length);
   const roles = aggregate.roles.filter((role) => roleIds.has(role.role_id));
+  if (roles.length === aggregate.roles.length) {
+    const { score, hits, total, coverage } = aggregate.kpis;
+    return { summaries, gaps, kpis: { score, hits, total, coverage, roleCount: roles.length } };
+  }
   const scored = roles.filter((role) => role.score !== null);
   const hits = roles.reduce((sum, role) => sum + role.hits, 0);
   const total = roles.reduce((sum, role) => sum + role.total, 0);
   return { summaries, gaps, kpis: { score: scored.length ? Math.round(scored.reduce((sum, role) => sum + role.score!, 0) / scored.length) : null, roleCount: roles.length, hits, total, coverage: total ? Math.round(hits / total * 100) : null } };
 }
 
-export function snapshotFromAggregate(aggregate: DiagnosticsAggregate, scope: string): Omit<DiagnosticSnapshot, "id" | "at"> {
-  return { score: aggregate.kpis.score, roles: aggregate.roles.length, hits: aggregate.kpis.hits, gaps: aggregate.kpis.total - aggregate.kpis.hits, scope };
+export function snapshotFromAggregate({ kpis }: NonNullable<ReturnType<typeof scopedAggregate>>, scope: string): Omit<DiagnosticSnapshot, "id" | "at"> {
+  return { score: kpis.score, roles: kpis.roleCount, hits: kpis.hits, gaps: kpis.total - kpis.hits, scope };
 }
 
 function parseSnapshots(value: unknown): DiagnosticSnapshot[] {
@@ -98,28 +117,34 @@ export async function recordDiagnosticSnapshot(snapshot: Omit<DiagnosticSnapshot
   return parseSnapshots(await request("/v1/diagnostics/snapshots", snapshot));
 }
 
-export function requirementForGap(diagnostics: Record<string, RoleDiagnostic>, roleId: string, line: number): { roleId: string; requirement: RoleRequirement; row: RoleMatchRow } | null {
-  const role = diagnostics[roleId];
-  const requirement = role?.requirements.find((item) => item.line === line);
-  if (!role || !requirement || requirement.soft_skill || requirement.constraint) return null;
-  const row = matchRows([requirement], roleId)[0];
-  return row ? { roleId, requirement, row } : null;
-}
-
-export function requirementDigestInput(text: string): string {
-  return JSON.stringify({ requirement: text });
-}
-
-export function requirementItemForGap(scheduleItems: Array<{ id: string; origin: string; focus?: { role_id: string; requirement_sha256: string } }>, gap: DiagnosticGap, diagnostics: Record<string, RoleDiagnostic>, digests: ReadonlyMap<string, string>): { id: string } | undefined {
-  for (const key of gap.rowKeys) {
-    const [roleId, line] = key.split(":");
-    const match = requirementForGap(diagnostics, roleId ?? "", Number(line));
-    if (!match) continue;
-    const digest = digests.get(requirementDigestInput(match.requirement.text));
-    if (!digest) continue;
-    const item = scheduleItems.find((item) => item.origin === "requirement" &&
-      item.focus?.role_id === match.roleId && item.focus.requirement_sha256 === digest);
-    if (item) return item;
+export function bindDiagnosticGaps(
+  roles: DiagnosticsAggregate["roles"], gaps: DiagnosticGap[],
+  items: Pick<ScheduleItem, "focus" | "section_kind" | "title" | "id">[],
+) {
+  const requirements = new Map<string, GapSelection>();
+  for (const role of roles) {
+    for (const row of role.requirements ?? []) {
+      if (row.soft_skill || row.constraint || row.status !== "not_mentioned") continue;
+      requirements.set(role.role_id + ":" + row.line, {
+        role_id: role.role_id, requirement_line: row.line, requirement_sha256: row.requirement_sha256,
+      });
+    }
   }
-  return undefined;
+  const existing = new Set(items.flatMap((item) => item.focus && matchesSection(item, "gap_report")
+    ? [item.focus.role_id + ":" + item.focus.requirement_sha256] : []));
+  const addedGapKeys = new Set<string>();
+  const pending = new Map<string, GapSelection[]>();
+  for (const gap of gaps) {
+    const missing = new Map<string, GapSelection>();
+    for (const key of gap.rowKeys) {
+      const row = requirements.get(key);
+      if (!row || !gap.roleIds.includes(row.role_id)) continue;
+      const focus = row.role_id + ":" + row.requirement_sha256;
+      if (!existing.has(focus)) missing.set(focus, row);
+    }
+    if (!gap.rowKeys.length || gap.rowKeys.some((key) => !requirements.has(key))) continue;
+    if (!missing.size) addedGapKeys.add(gap.key);
+    else pending.set(gap.key, [...missing.values()]);
+  }
+  return { addedGapKeys, pending };
 }

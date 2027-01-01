@@ -7,12 +7,10 @@ import { useUnsavedGuard } from "./unsaved-guard";
 import {
   DEFAULT_PREPARATION,
   DAILY_MINUTES,
-  FEEDBACK_TONES,
   fetchPreferences,
   PreferencesApiError,
   savePreferences,
   type DailyMinutes,
-  type FeedbackTone,
   type Preferences,
   type PreparationPreferences,
 } from "../../lib/preferences-api";
@@ -89,7 +87,6 @@ export default function PreferenceSettings() {
   }
 
   const dirty = saved ? (
-    draft.feedback_tone !== saved.preparation.feedback_tone ||
     draft.daily_minutes !== saved.preparation.daily_minutes ||
     draft.global_note !== saved.preparation.global_note ||
     draft.notify_report_done !== saved.preparation.notify_report_done ||
@@ -127,23 +124,7 @@ export default function PreferenceSettings() {
   return (
     <section className={cn(CARD, "overflow-hidden")}>
       <fieldset disabled={saving} className="m-0 min-w-0 border-0 space-y-6 p-6 sm:p-7">
-        <div className="space-y-2.5">
-          <span className={LABEL}>报告反馈风格</span>
-          <div className="flex flex-wrap items-center gap-2">
-            {FEEDBACK_TONES.map((tone) => (
-              <button
-                key={tone.value}
-                type="button"
-                onClick={() => change({ feedback_tone: tone.value as FeedbackTone })}
-                className={cn(CHIP, draft.feedback_tone === tone.value && CHIP_ACTIVE)}
-              >
-                {tone.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className={cn("grid grid-cols-1 gap-6 border-t pt-6 sm:grid-cols-2", HAIRLINE)}>
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
           <div className="space-y-2.5">
             <span className={LABEL}>每日练习目标</span>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -179,14 +160,14 @@ export default function PreferenceSettings() {
 
         <div className={cn("space-y-2 border-t pt-6", HAIRLINE)}>
           <label htmlFor="global-note" className={LABEL}>
-            全局补充要求 <span className="ml-1 font-normal text-slate-400">选填</span>
+            常用准备重点 <span className="ml-1 font-normal text-slate-400">选填</span>
           </label>
           <textarea
             id="global-note"
             value={draft.global_note}
-            maxLength={2000}
+            maxLength={Math.max(1000, saved?.preparation.global_note.length ?? 0)}
             onChange={(event) => change({ global_note: event.target.value })}
-            placeholder="例如：追问尽量结合我做过的 Java 高并发项目，减少空泛八股。"
+            placeholder="开始准备时可手动填入，例如重点练习高并发项目复盘。"
             className={cn(INPUT, "min-h-[82px] resize-none px-[13px] py-2.5 leading-[1.6]")}
           />
         </div>

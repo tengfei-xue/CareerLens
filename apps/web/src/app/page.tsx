@@ -10,13 +10,13 @@ import HomeTodayPractice from "../components/home/home-today-practice";
 import HomeWeekCard from "../components/home/home-week-card";
 import { useHomeResource } from "../components/home/use-home-resource";
 import { BTN_GHOST } from "../components/home/home-surface";
-import { fetchDiagnosticSessions } from "../lib/diagnostic-api";
 import {
   homeReports,
   homeSteps,
   homeToday,
   homeWeek,
   nextAction,
+  reportCount,
   type HomeOverview,
   type HomeSetup,
 } from "../lib/home-workspace";
@@ -30,17 +30,16 @@ import { fetchRoles } from "../lib/roles-api";
 import { retryAfterSessionRace } from "../lib/session-retry";
 import { fetchTaskOverview } from "../lib/task-catalog";
 
-/* 背景、岗位与岗位匹配只是"有没有内容"的判断：三项各自读取，任何一项失败都不影响其他项，
+/* 首页流程只使用背景和岗位两项，各自读取，任何一项失败都不影响其他项，
    读不到的那一项保持未知，不冒充"已完成"或"未开始"。
    首页另要两个计数（岗位数、经历段数）用于概览条：与上面的判断同源，读不到时保持 null，
    概览条显示短横而不是 0。 */
 type HomeState = HomeSetup & { rolesCount: number | null; experiences: number | null };
 
 async function loadSetup(signal: AbortSignal): Promise<HomeState> {
-  const [profile, roles, diagnostics] = await Promise.allSettled([
+  const [profile, roles] = await Promise.allSettled([
     retryAfterSessionRace(() => fetchProfile()),
     retryAfterSessionRace(() => fetchRoles()),
-    retryAfterSessionRace(() => fetchDiagnosticSessions()),
   ]);
   if (signal.aborted) throw new Error("aborted");
   const content = profile.status === "fulfilled" ? profile.value.content : null;
@@ -55,7 +54,6 @@ async function loadSetup(signal: AbortSignal): Promise<HomeState> {
     experiences: profile.status === "rejected" || !content
       ? null
       : content.work.length + content.projects.length + content.learning.length,
-    diagnostics: diagnostics.status === "rejected" ? null : diagnostics.value,
   };
 }
 
@@ -77,7 +75,7 @@ function trackSteps(
   const profile = steps.find((step) => step.key === "profile");
   const roles = steps.find((step) => step.key === "roles");
   const reports = steps.find((step) => step.key === "reports");
-  const confirming = focus?.kind === "confirm";
+  const confirming = focus?.kind === "confirm" || focus?.kind === "active";
   /* 「每日练习」是流程最后一步：有排定练习只说明这一步有数据，不说明它已经走到。
      还卡在「确认方案」时，练习按"已经有内容、但流程还没走到这里"处理，
      不给绿勾——绿勾只留给当前步骤之前的步骤。 */
@@ -88,8 +86,8 @@ function trackSteps(
     { key: "roles", label: roles?.label ?? "选定岗位", href: "/roles", done: roles?.status === "done" },
     {
       key: "confirm",
-      label: "确认方案",
-      href: confirming ? focus.primary.href : "/results",
+      label: focus?.kind === "active" ? "查看进度" : "确认方案",
+      href: confirming ? focus.primary.href : reports?.status === "done" ? "/results" : "/research/new",
       done: !confirming && reports?.status === "done",
     },
     { key: "practice", label: practice?.label ?? "每日练习", href: "/preparation", done: !practiceAhead && practice?.status === "done" },
@@ -147,7 +145,7 @@ export default function OverviewPage() {
       experiences: setup.data?.hasProfile ? (setup.data?.experiences ?? null) : null,
     },
     roles: setup.data?.rolesCount ?? null,
-    reports: overview.data ? overview.data.results.length : null,
+    reports: reportCount(overview.data),
     week: week ? { count: week.count, minutes: week.minutes } : null,
   }), [setup.data, overview.data, week]);
 

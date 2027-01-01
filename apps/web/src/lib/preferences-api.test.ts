@@ -3,7 +3,7 @@ import { test } from "node:test";
 import {
   DEFAULT_CONTEXT_PRIVACY, DEFAULT_LEARNING_UPDATES, DEFAULT_PREFERENCES, DEFAULT_PREPARATION, DEFAULT_REMINDERS,
   fetchPreferences, fetchTaskReminders, formatPreferenceTime, PreferencesApiError, savePreferences,
-  TaskRemindersApiError,
+  TaskRemindersApiError, taskReminderLink,
 } from "./preferences-api.ts";
 
 const reminders = { questions: true, results: true, interrupted: true };
@@ -130,4 +130,12 @@ test("display dates honor the saved timezone and daylight saving time", () => {
   assert.match(formatPreferenceTime("2026-07-01T12:00:00Z", "America/New_York"), /08:00/);
   assert.match(formatPreferenceTime("2026-11-16T12:00:00Z", "America/New_York"), /07:00/);
   assert.equal(formatPreferenceTime(null, "UTC"), "—");
+});
+
+test("提醒按事件去重，报告直达详情，问题和中断回到执行页", () => {
+  const item = { task_id: "abc", updated_at: "2026-12-21T01:00:00Z", kind: "results" as const, goal: "面试准备" };
+  assert.equal(taskReminderLink(item).href, "/research/abc/report");
+  assert.equal(taskReminderLink({ ...item, kind: "questions" }).href, "/research/abc");
+  assert.equal(taskReminderLink({ ...item, kind: "interrupted" }).href, "/research/abc");
+  assert.notEqual(taskReminderLink(item).key, taskReminderLink({ ...item, updated_at: "2026-12-22T01:00:00Z" }).key);
 });

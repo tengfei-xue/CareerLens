@@ -17,7 +17,7 @@ def list_task_reminders(engine: Engine, identity: WorkspaceContext) -> dict:
                       WHERE q.workspace_id=t.workspace_id AND q.owner_id=t.owner_id
                         AND q.task_id=t.id AND q.run_id=r.id AND q.submitted_at IS NULL
                     ) THEN 'questions'
-                  WHEN p.remind_results AND t.status IN ('succeeded','partial')
+                  WHEN (p.remind_results OR p.notify_report_done) AND r.status=t.status AND t.status IN ('succeeded','partial')
                     AND r.finished_at >= now() - interval '7 days'
                     AND EXISTS (
                       SELECT 1 FROM research_reports result
@@ -41,7 +41,8 @@ def list_task_reminders(engine: Engine, identity: WorkspaceContext) -> dict:
                 JOIN research_runs r ON r.workspace_id=t.workspace_id
                   AND r.task_id=t.id AND r.id=t.current_run_id
                 WHERE p.workspace_id=:workspace AND p.owner_id=:actor
-                  AND (p.remind_questions OR p.remind_results OR p.remind_interrupted)
+                  AND t.removed_at IS NULL
+                  AND (p.remind_questions OR p.remind_results OR p.notify_report_done OR p.remind_interrupted)
             ) reminders
             WHERE kind IS NOT NULL ORDER BY updated_at DESC,task_id DESC LIMIT 20
             """),

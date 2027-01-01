@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ChevronDown } from "lucide-react";
 import { fetchResultCatalog, type CatalogItem } from "../../lib/task-catalog";
+import { formatReportTime } from "../../lib/report-focus";
 import { goalSubject } from "../../lib/goal-label";
 import { cn } from "../ui/lib/utils";
 
@@ -20,9 +21,10 @@ function versionLabel(revision: number | null): string {
 }
 
 export default function ReportVersionSelect({
-  taskId, roleId, title, company, fallbackRevision,
+  taskId, roleId, title, company, fallbackRevision, timezone,
 }: {
   taskId: string;
+  timezone: string;
   roleId: string | null;
   title: string;
   company: string | null;
@@ -33,25 +35,31 @@ export default function ReportVersionSelect({
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    let active = true;
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const request = useRef<AbortController | null>(null);
+
+  useEffect(() => () => request.current?.abort(), []);
+
+  async function loadVersions() {
+    if (request.current) return;
     const controller = new AbortController();
-    void (async () => {
-      const collected: CatalogItem[] = [];
-      let cursor: string | undefined;
-      try {
-        do {
-          const page = await fetchResultCatalog({ cursor, signal: controller.signal });
-          collected.push(...page.items);
-          cursor = page.next_cursor ?? undefined;
-        } while (cursor && !controller.signal.aborted);
-        if (active) setItems(collected);
-      } catch {
-        if (active && !controller.signal.aborted) setItems([]);
-      }
-    })();
-    return () => { active = false; controller.abort(); };
-  }, []);
+    request.current = controller;
+    setLoading(true);
+    setFailed(false);
+    try {
+      const page = await fetchResultCatalog({ roleId: roleId ?? undefined, cursor: cursor ?? undefined, signal: controller.signal });
+      if (controller.signal.aborted) return;
+      setItems((previous) => [...(previous ?? []), ...page.items]);
+      setCursor(page.next_cursor);
+    } catch {
+      if (!controller.signal.aborted) setFailed(true);
+    } finally {
+      request.current = null;
+      if (!controller.signal.aborted) setLoading(false);
+    }
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -80,28 +88,28 @@ export default function ReportVersionSelect({
 
   const current = versions.find((version) => version.taskId === taskId);
   const currentRevision = current?.revision ?? fallbackRevision;
-  const currentLabel = versionLabel(currentRevision);
+  const currentLabel = currentRevision === null ? "历史版本" : versionLabel(currentRevision);
   const latestTaskId = versions[0]?.taskId ?? taskId;
-
-  if (items === null) {
-    return <span className="font-medium text-[#475569]">{currentLabel}</span>;
-  }
 
   return (
     <div ref={root} className="relative">
       <button
         type="button"
+        aria-label={"报告版本 " + currentLabel}
         aria-haspopup="menu"
         aria-expanded={open}
         className={cn("inline-flex cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-1 py-0.5 font-medium text-[#475569] transition-colors hover:bg-slate-900/[0.04] hover:text-[#0f172a]", FOCUS_RING)}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          if (!open && !items) void loadVersions();
+          setOpen(!open);
+        }}
       >
         {currentLabel}{versions.length && latestTaskId === taskId ? "（最新）" : ""}
         <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} aria-hidden="true" />
       </button>
       {open ? (
-        <div role="menu" className="absolute left-0 z-40 mt-1.5 w-[232px] rounded-xl bg-white p-1.5 shadow-[0_8px_24px_rgba(15,23,42,0.12),0_0_0_1px_rgba(15,23,42,0.08)]">
-          {versions.length > 1 ? versions.map((version) => {
+        <div role="menu" className="absolute left-0 z-40 mt-1.5 max-h-[320px] w-[270px] overflow-y-auto rounded-xl bg-white p-1.5 shadow-[0_8px_24px_rgba(15,23,42,0.12),0_0_0_1px_rgba(15,23,42,0.08)]">
+          {versions.map((version) => {
             const active = version.taskId === taskId;
             return (
               <button
@@ -113,14 +121,20 @@ export default function ReportVersionSelect({
               >
                 <span className="font-medium">
                   {versionLabel(version.revision)}
+                  <span className="ml-2 text-xs tabular-nums text-slate-500">{formatReportTime(version.time, timezone)}</span>
                   {version.taskId === latestTaskId ? <span className="ml-1.5 text-[11.5px] font-normal text-[#0066ff]">最新</span> : null}
                 </span>
                 {active ? <Check className="size-3.5 text-[#0066ff]" aria-hidden="true" /> : null}
               </button>
             );
-          }) : (
-            <p className="m-0 px-2.5 py-2 text-[12.5px] text-[#64748b]">当前仅 1 个版本</p>
-          )}
+          })}
+          {loading ? <p role="status" className="p-2 text-xs text-slate-500">正在读取版本…</p> : null}
+          {!loading && (failed || cursor) ? (
+            <button type="button" role="menuitem" onClick={() => void loadVersions()} className="w-full p-2 text-left text-xs text-blue-700">
+              {failed ? "读取失败，重试" : "加载更早的报告"}
+            </button>
+          ) : null}
+          {!loading && !failed && !cursor && !versions.length ? <p className="p-2 text-xs text-slate-500">暂无版本记录</p> : null}
         </div>
       ) : null}
     </div>

@@ -22,11 +22,10 @@ import {
 } from "lucide-react";
 import { cn } from "../ui/lib/utils";
 import { BTN_GHOST, BTN_PRIMARY, SURFACE_CARD } from "../ui/saas-surface";
-import { fetchJobIntent, fetchRoles, type JobIntentSuggestion, type RoleRecord } from "../../lib/roles-api";
-import { fetchRoleProfileComparison } from "../../lib/roles-api";
-import { changeScheduleItem, fetchSchedule, importRequirementItem, ScheduleApiError, type Schedule } from "../../lib/preparation-schedule-api";
+import { fetchJobIntent, type JobIntentSuggestion } from "../../lib/roles-api";
+import { fetchSchedule, importDiagnosticGaps, removeScheduleItems, ScheduleApiError, type Schedule } from "../../lib/preparation-schedule-api";
 import { retryAfterSessionRace } from "../../lib/session-retry";
-import { boardColumnOf, readBoard, type BoardColumn } from "../../lib/role-board-store";
+import { BOARD_COLUMNS, boardColumnOf, readBoard, type BoardColumn } from "../../lib/role-board-store";
 import {
   nextStepAdvice,
   priorityRoles,
@@ -38,20 +37,18 @@ import {
   type DiagnosticSnapshot,
   type RoleDiagnostic,
 } from "../../lib/diagnostics-aggregate";
-import { fetchDiagnosticSnapshots, fetchDiagnosticsAggregate, recordDiagnosticSnapshot, requirementDigestInput, requirementForGap, requirementItemForGap, scopedAggregate, snapshotFromAggregate, type DiagnosticsAggregate } from "../../lib/diagnostics-api";
+import { fetchDiagnosticSnapshots, fetchDiagnosticsAggregate, recordDiagnosticSnapshot, bindDiagnosticGaps, scopedAggregate, snapshotFromAggregate, type DiagnosticsAggregate } from "../../lib/diagnostics-api";
 import { DimensionChart, TrendChart } from "./diagnostic-charts";
 import DiagnosticEvidenceDrawer, { type CellSelection } from "./diagnostic-evidence-drawer";
 import DiagnosticToast, { type DiagnosticToastState } from "./diagnostic-toast";
 
 type Tab = "overview" | "matrix" | "history";
-type Scope = "all" | "关注中" | "准备中" | "已就绪";
+type Scope = "all" | BoardColumn;
 type GapFilter = "all" | "high" | "todo" | "added";
 
 const SCOPES: Array<{ key: Scope; label: string }> = [
   { key: "all", label: "全部目标" },
-  { key: "关注中", label: "关注中" },
-  { key: "准备中", label: "准备中" },
-  { key: "已就绪", label: "已就绪" },
+  ...BOARD_COLUMNS.map((key) => ({ key, label: key })),
 ];
 
 const CELL_META: Record<CellLevel, { label: string; className: string; dot: string }> = {
@@ -70,126 +67,75 @@ function scorePillClass(score: number): string {
 const TIME = new Intl.DateTimeFormat("zh-CN", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
 const DATE = new Intl.DateTimeFormat("zh-CN", { month: "numeric", day: "numeric" });
 
+function buildDiagnostics(aggregate: DiagnosticsAggregate | null, board: Record<string, BoardColumn>) {
+  const diagnostics: Record<string, RoleDiagnostic> = {};
+  for (const role of aggregate?.roles ?? []) {
+    const record = roleDiagnostic({
+      roleId: role.role_id, title: role.title ?? "", company: role.company, location: role.location,
+      status: boardColumnOf(board, role.role_id), requirements: role.requirements ?? [], comparison: "ready",
+    });
+    diagnostics[role.role_id] = { ...record, score: role.score };
+  }
+  return diagnostics;
+}
+
 export default function DiagnosticsWorkspace() {
   const [tab, setTab] = useState<Tab>("overview");
   const [scope, setScope] = useState<Scope>("all");
   const [gapFilter, setGapFilter] = useState<GapFilter>("all");
 
-  const [roles, setRoles] = useState<RoleRecord[] | null>(null);
-  const [rolesError, setRolesError] = useState<string | null>(null);
   const [intent, setIntent] = useState<JobIntentSuggestion | null>(null);
-  const [board, setBoard] = useState<Record<string, BoardColumn>>({});
-  const [diagnostics, setDiagnostics] = useState<Record<string, RoleDiagnostic>>({});
   const [aggregate, setAggregate] = useState<DiagnosticsAggregate | null>(null);
-  const [loadingComparisons, setLoadingComparisons] = useState(false);
+  const [board, setBoard] = useState<Record<string, BoardColumn>>({});
+  const [loadingComparisons, setLoadingComparisons] = useState(true);
   const [comparisonError, setComparisonError] = useState<string | null>(null);
-  const [reloadToken, setReloadToken] = useState(0);
-  const [scheduleLoaded, setScheduleLoaded] = useState(false);
-  const [snapshotPending, setSnapshotPending] = useState(false);
   const [snapshotError, setSnapshotError] = useState(false);
-
+  const [schedule, setSchedule] = useState<Schedule | null>(null);
+  const [scheduleError, setScheduleError] = useState(false);
+  const [reloadToken, setReloadToken] = useState(0);
   const [matrixRoleIds, setMatrixRoleIds] = useState<string[]>([]);
   const [selection, setSelection] = useState<CellSelection | null>(null);
-  const [addedGapKeys, setAddedGapKeys] = useState<Set<string>>(() => new Set());
-  /* 已加入的短板对应每日安排里的哪一条：取消时按 id 真实移除，而不是只改界面。 */
-  const [addedItemIds, setAddedItemIds] = useState<Record<string, string>>({});
   const [busyGapKey, setBusyGapKey] = useState<string | null>(null);
-  const [snapshots, setSnapshots] = useState<DiagnosticSnapshot[]>([]);
+  const [history, setHistory] = useState<DiagnosticSnapshot[]>([]);
+  const scopeLabel = scope === "all" ? "全部目标" : scope;
+  const snapshots = useMemo(() => history.filter((entry) => entry.scope === scopeLabel), [history, scopeLabel]);
   const [banner, setBanner] = useState<string | null>(null);
   const [toast, setToast] = useState<DiagnosticToastState | null>(null);
   const [rerunning, setRerunning] = useState(false);
-  const scheduleRef = useRef<Schedule | null>(null);
-  const requirementDigests = useRef(new Map<string, string>());
-
-  useEffect(() => {
-    const pending: Array<Promise<void>> = [];
-    for (const role of Object.values(diagnostics)) for (const requirement of role.requirements) {
-      const key = requirementDigestInput(requirement.text);
-      if (requirementDigests.current.has(key)) continue;
-      pending.push(crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)).then((value) => {
-        requirementDigests.current.set(key, [...new Uint8Array(value)].map((byte) => byte.toString(16).padStart(2, "0")).join(""));
-      }));
-    }
-    void Promise.all(pending).then(() => {
-      if (scheduleRef.current) syncSchedule(scheduleRef.current);
-    });
-    // syncSchedule reads the same diagnostics captured by this digest calculation.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [diagnostics]);
-
+  const writing = useRef(false);
+  const historyVersion = useRef(0);
   const showToast = useCallback((message: string, undo: (() => void) | null = null) => {
     setToast({ key: Date.now(), message, undo });
   }, []);
 
-  /* 岗位列表、求职方向、看板状态与服务端快照分别读取，单项失败不覆盖已有数据。 */
   useEffect(() => {
-    let active = true;
-    setRolesError(null);
-    void (async () => {
-      const [rolesResult, intentResult] = await Promise.allSettled([
-        retryAfterSessionRace(() => fetchRoles(false)),
-        retryAfterSessionRace(fetchJobIntent),
-      ]);
-      if (!active) return;
-      if (rolesResult.status === "fulfilled") setRoles(rolesResult.value);
-      else { setRoles([]); setRolesError("暂时无法读取目标岗位，请检查服务连接后重试。"); }
-      setIntent(intentResult.status === "fulfilled" ? intentResult.value : null);
-    })();
-    setBoard(readBoard());
-    void fetchDiagnosticSnapshots().then((items) => { if (active) { setSnapshots(items); setSnapshotError(false); } }).catch(() => { if (active) setSnapshotError(true); });
-    return () => { active = false; };
-  }, [reloadToken]);
-
-  /* 跨岗位排行与标准维度取自聚合接口；逐岗位对照仅用于矩阵和证据抽屉。 */
-  useEffect(() => {
-    if (!roles) return;
-    if (!roles.length) { setDiagnostics({}); setAggregate(null); setLoadingComparisons(false); return; }
-    let active = true;
     const controller = new AbortController();
+    const { signal } = controller;
+    setBoard(readBoard());
     setLoadingComparisons(true);
     setComparisonError(null);
-    void fetchDiagnosticsAggregate().then((value) => { if (active) setAggregate(value); }).catch(() => {
-      if (!active) return;
-      setAggregate(null);
-      setComparisonError("跨岗位聚合暂时无法读取，请重试。");
-      if (rerunning) {
-        setRerunning(false);
-        setSnapshotPending(false);
-        showToast("诊断服务暂时不可用，请稍后重试。");
+    void retryAfterSessionRace(() => fetchDiagnosticsAggregate(signal, true)).then((value) => {
+      if (!signal.aborted) setAggregate(value);
+    }).catch(() => {
+      if (!signal.aborted) setComparisonError("岗位诊断暂时无法读取，请重试。");
+    }).finally(() => { if (!signal.aborted) setLoadingComparisons(false); });
+    void retryAfterSessionRace(fetchJobIntent).then((value) => {
+      if (!signal.aborted) setIntent(value);
+    }).catch(() => { if (!signal.aborted) setIntent(null); });
+    const version = ++historyVersion.current;
+    void fetchDiagnosticSnapshots().then((items) => {
+      if (!signal.aborted && historyVersion.current === version) { setHistory(items); setSnapshotError(false); }
+    }).catch(() => { if (!signal.aborted && historyVersion.current === version) setSnapshotError(true); });
+    void fetchSchedule().then((current) => {
+      if (!signal.aborted) {
+        setSchedule((previous) => previous && previous.revision > current.revision ? previous : current);
+        setScheduleError(false);
       }
-    });
-    void (async () => {
-      const results = await Promise.allSettled(roles.map((role) => retryAfterSessionRace(() => fetchRoleProfileComparison(role.id))));
-      if (!active) return;
-      const next: Record<string, RoleDiagnostic> = {};
-      let failed = 0;
-      roles.forEach((role, index) => {
-        const result = results[index]!;
-        if (result.status === "fulfilled") {
-          next[role.id] = roleDiagnostic({
-            roleId: role.id,
-            title: role.title,
-            company: role.company,
-            location: role.location,
-            status: boardColumnOf(board, role.id),
-            requirements: result.value.requirements,
-            comparison: "ready",
-          });
-        } else {
-          failed += 1;
-          next[role.id] = roleDiagnostic({
-            roleId: role.id, title: role.title, company: role.company, location: role.location,
-            status: boardColumnOf(board, role.id), requirements: [], comparison: "failed",
-          });
-        }
-      });
-      setDiagnostics(next);
-      setLoadingComparisons(false);
-      if (failed) setComparisonError(`${failed} 个岗位的对照结果暂时读不到，其余岗位的诊断不受影响。`);
-    })();
-    return () => { active = false; controller.abort(); };
-  }, [roles, board, reloadToken]);
+    }).catch(() => { if (!signal.aborted) setScheduleError(true); });
+    return () => controller.abort();
+  }, [reloadToken]);
 
+  const diagnostics = useMemo(() => buildDiagnostics(aggregate, board), [aggregate, board]);
   const allRoles = useMemo(() => Object.values(diagnostics), [diagnostics]);
   const scopedRoles = useMemo(
     () => (scope === "all" ? allRoles : allRoles.filter((role) => role.status === scope)),
@@ -197,10 +143,14 @@ export default function DiagnosticsWorkspace() {
   );
   const serverAggregate = useMemo(() => scopedAggregate(aggregate, new Set(scopedRoles.map((role) => role.roleId)), diagnostics), [aggregate, scopedRoles, diagnostics]);
   const summaries = serverAggregate?.summaries ?? [];
-  const gaps = serverAggregate?.gaps ?? [];
+  const gaps = useMemo(() => serverAggregate?.gaps ?? [], [serverAggregate]);
+  const { addedGapKeys, pending } = useMemo(
+    () => bindDiagnosticGaps(aggregate?.roles ?? [], gaps, schedule?.items ?? []), [aggregate, gaps, schedule],
+  );
   const kpis = serverAggregate?.kpis ?? { score: null, roleCount: 0, hits: 0, total: 0, coverage: null };
   const topRoles = useMemo(() => priorityRoles(scopedRoles), [scopedRoles]);
   const highRoiGaps = useMemo(() => gaps.filter((gap) => gap.priority === "high"), [gaps]);
+  const pendingHigh = highRoiGaps.filter((gap) => !addedGapKeys.has(gap.key));
   const shownGaps = useMemo(() => {
     if (gapFilter === "high") return highRoiGaps;
     if (gapFilter === "todo") return gaps.filter((gap) => !addedGapKeys.has(gap.key));
@@ -228,74 +178,33 @@ export default function DiagnosticsWorkspace() {
   const delta = useMemo(() => snapshotDelta(latest, previous), [latest, previous]);
   const topPendingGap = useMemo(() => gaps.find((gap) => !addedGapKeys.has(gap.key)) ?? null, [gaps, addedGapKeys]);
 
-  useEffect(() => {
-    if (!gaps.length) return;
-    let active = true;
-    void fetchSchedule().then((schedule) => {
-      if (!active) return;
-      scheduleRef.current = schedule;
-      const keys = new Set<string>();
-      const ids: Record<string, string> = {};
-      for (const gap of gaps) {
-        const item = requirementItemForGap(schedule.items, gap, diagnostics, requirementDigests.current);
-        if (item) { keys.add(gap.key); ids[gap.key] = item.id; }
-      }
-      setAddedGapKeys(keys); setAddedItemIds(ids); setScheduleLoaded(true);
-    }).catch(() => { if (active) setScheduleLoaded(true); });
-    return () => { active = false; };
-  }, [gaps, diagnostics]);
-
-  /* 重新运行诊断：读取真实聚合后写入服务端快照。 */
-  const rerun = useCallback(() => {
-    if (rerunning) return;
+  async function rerun() {
+    if (rerunning || loadingComparisons) return;
     setRerunning(true);
-    setSnapshotPending(true);
-    setLoadingComparisons(true);
-    setAggregate(null);
-    setReloadToken((value) => value + 1);
-  }, [rerunning]);
-
-  useEffect(() => {
-    if (!rerunning || loadingComparisons || !roles || snapshotError || !aggregate || !snapshotPending) return;
-    setSnapshotPending(false);
-    void recordDiagnosticSnapshot(snapshotFromAggregate(aggregate, scope === "all" ? "全部目标" : scope))
-      .then((items) => {
-        setSnapshots(items);
-        setBanner(aggregate.kpis.score === null
-          ? "已完成新一轮跨岗位匹配诊断，当前范围内还没有可对照的岗位要求。"
-          : `已完成新一轮跨岗位匹配诊断（综合匹配度 ${aggregate.kpis.score}%），快照已保存。`);
-      })
-      .catch(() => showToast("诊断已读取，但快照保存失败，请重试。"))
-      .finally(() => setRerunning(false));
-  }, [rerunning, loadingComparisons, roles, aggregate, scope, showToast, snapshotPending, snapshotError]);
-
-  function syncSchedule(schedule: Schedule) {
-    scheduleRef.current = schedule;
-    const keys = new Set<string>();
-    const ids: Record<string, string> = {};
-    for (const item of schedule.items) {
-      if (item.origin !== "requirement" || !item.focus) continue;
-      for (const gap of gaps) {
-        const match = requirementItemForGap([item], gap, diagnostics, requirementDigests.current);
-        if (match) { keys.add(gap.key); ids[gap.key] = match.id; }
+    setComparisonError(null);
+    try {
+      const current = await fetchDiagnosticsAggregate(undefined, true);
+      const currentBoard = readBoard();
+      setAggregate(current);
+      setBoard(currentBoard);
+      const records = buildDiagnostics(current, currentBoard);
+      const ids = Object.values(records).filter((role) => scope === "all" || role.status === scope);
+      const scoped = scopedAggregate(current, new Set(ids.map((role) => role.roleId)), records);
+      if (!scoped?.kpis.roleCount) { showToast("当前范围没有岗位可诊断。"); return; }
+      try {
+        const saved = await recordDiagnosticSnapshot(snapshotFromAggregate(scoped, scopeLabel));
+        historyVersion.current += 1;
+        setHistory(saved);
+        setSnapshotError(false);
+        setBanner(scopeLabel + "的诊断快照已保存。");
+      } catch {
+        showToast("已更新诊断，快照保存失败，请重试。");
       }
+    } catch {
+      setComparisonError("诊断服务暂时不可用，请稍后重试。");
+    } finally {
+      setRerunning(false);
     }
-    setAddedGapKeys(keys); setAddedItemIds(ids);
-  }
-
-  async function addGap(gap: DiagnosticGap): Promise<Schedule | null> {
-    const current = scheduleRef.current ?? await fetchSchedule();
-    let next = current;
-    const existing = requirementItemForGap(current.items, gap, diagnostics, requirementDigests.current);
-    if (existing) return current;
-    for (const key of gap.rowKeys) {
-      const [roleId, line] = key.split(":");
-      if (!roleId || !line || !requirementForGap(diagnostics, roleId, Number(line))) continue;
-      if (requirementItemForGap(next.items, { ...gap, rowKeys: [key] }, diagnostics, requirementDigests.current)) continue;
-      next = await importRequirementItem(next.revision, roleId, Number(line));
-    }
-    syncSchedule(next);
-    return next;
   }
 
   /* 刷新完成横幅 4 秒自动收起；新的横幅出现时重新计时。 */
@@ -305,81 +214,38 @@ export default function DiagnosticsWorkspace() {
     return () => window.clearTimeout(timer);
   }, [banner]);
 
-  async function addGapToSchedule(gap: DiagnosticGap) {
-    if (busyGapKey || !scheduleLoaded) { if (!scheduleLoaded) showToast("正在读取每日安排，请稍后重试。"); return; }
-    setBusyGapKey(gap.key);
+  async function updateSchedule(key: string, operation: () => Promise<Schedule>, undo = false) {
+    if (writing.current || !schedule) return;
+    writing.current = true;
+    setBusyGapKey(key);
     try {
-      const next = await addGap(gap);
-      if (!next) throw new Error("岗位要求未能加入，请重试。");
-      showToast(`已将「${gap.dimensionLabel}」加入每日安排`, () => {
-        void (async () => {
-          const itemId = requirementItemForGap(next.items, gap, diagnostics, requirementDigests.current)?.id;
-          if (!itemId) { showToast("未找到可撤销的练习，请刷新后核对。"); return; }
-          try {
-            const current = scheduleRef.current ?? await fetchSchedule();
-            syncSchedule(await changeScheduleItem(current.revision, itemId, "remove"));
-            showToast("已撤销加入");
-          } catch { showToast("撤销没有成功，请到每日安排核对。"); }
-        })();
+      const next = await operation();
+      setSchedule(next);
+      if (undo) { showToast("已撤销加入"); return; }
+      const previous = new Set(schedule.items.map((item) => item.id));
+      const added = next.items.filter((item) => !previous.has(item.id)).map((item) => item.id);
+      if (!added.length) { showToast("相关练习已在每日安排中"); return; }
+      showToast("已加入 " + added.length + " 项练习", () => {
+        void updateSchedule(key, () => removeScheduleItems(next.revision, added), true);
       });
     } catch (cause) {
-      showToast(cause instanceof ScheduleApiError ? cause.message : "加入每日安排失败，请检查连接后重试。");
+      showToast(cause instanceof ScheduleApiError ? cause.message : "每日安排更新失败，请重试。");
+      try { setSchedule(await fetchSchedule()); }
+      catch { setScheduleError(true); setSchedule(null); }
     } finally {
       setBusyGapKey(null);
+      writing.current = false;
     }
   }
 
-  /* 已加入的短板可以再点一次移出：按真实 id 调删除接口，失败就不改界面。 */
-  async function removeGapFromSchedule(gap: DiagnosticGap) {
-    if (busyGapKey) return;
-    const itemId = addedItemIds[gap.key];
-    if (!itemId) { showToast("这条练习已经不在每日安排里，请刷新后重试。"); return; }
-    setBusyGapKey(gap.key);
-    try {
-      const schedule = scheduleRef.current ?? await fetchSchedule();
-      const next = await changeScheduleItem(schedule.revision, itemId, "remove");
-      syncSchedule(next);
-      showToast(`已从每日安排移出「${gap.dimensionLabel}」`);
-    } catch (cause) {
-      showToast(cause instanceof ScheduleApiError ? cause.message : "移出每日安排失败，请检查连接后重试。");
-    } finally {
-      setBusyGapKey(null);
+  function addGaps(selected: DiagnosticGap[], key = "__batch__") {
+    if (!schedule) { showToast("请先重新读取每日安排。"); return; }
+    if (selected.some((gap) => !addedGapKeys.has(gap.key) && !pending.has(gap.key))) {
+      showToast("岗位要求已变化，请重新运行诊断。"); return;
     }
-  }
-
-  function toggleGapPractice(gap: DiagnosticGap) {
-    if (addedGapKeys.has(gap.key)) void removeGapFromSchedule(gap);
-    else void addGapToSchedule(gap);
-  }
-
-  async function addHighRoiGaps() {
-    const pending = highRoiGaps.filter((gap) => !addedGapKeys.has(gap.key));
-    if (!pending.length) { showToast("当前暂无高 ROI 待补项"); return; }
-    setBusyGapKey("__batch__");
-    try {
-      for (const gap of pending) {
-        await addGap(gap);
-      }
-      showToast(`已一键加入 ${pending.length} 项高 ROI 短板到每日安排`, () => {
-        void (async () => {
-          try {
-            for (const gap of pending) {
-              const current = scheduleRef.current ?? await fetchSchedule();
-              const itemId = requirementItemForGap(current.items, gap, diagnostics, requirementDigests.current)?.id;
-              if (!itemId) continue;
-              syncSchedule(await changeScheduleItem(current.revision, itemId, "remove"));
-            }
-            showToast("已撤销一键加入");
-          } catch {
-            showToast("撤销没有完成，请到每日安排核对。");
-          }
-        })();
-      });
-    } catch (cause) {
-      showToast(cause instanceof ScheduleApiError ? cause.message : "加入每日安排失败，请检查连接后重试。");
-    } finally {
-      setBusyGapKey(null);
-    }
+    const rows = selected.flatMap((gap) => pending.get(gap.key) ?? []);
+    if (rows.length > 500) { showToast("一次最多加入 500 项，请缩小诊断范围。"); return; }
+    if (rows.length) void updateSchedule(key, () => importDiagnosticGaps(schedule.revision, rows));
   }
 
   function toggleMatrixRole(roleId: string) {
@@ -393,7 +259,7 @@ export default function DiagnosticsWorkspace() {
   }
 
   const target = intent?.status === "confirmed" ? intent.target ?? "" : "";
-  const ready = allRoles.filter((role) => role.comparison === "ready").length;
+  const ready = scopedRoles.filter((role) => role.score !== null).length;
 
   return (
     <div className="flex w-full min-w-0 flex-1 flex-col gap-4 pb-16">
@@ -422,7 +288,7 @@ export default function DiagnosticsWorkspace() {
           <button
             type="button"
             onClick={rerun}
-            disabled={rerunning || loadingComparisons || !roles}
+            disabled={rerunning || loadingComparisons || !aggregate || !!busyGapKey}
             className={cn(BTN_PRIMARY, "h-9 cursor-pointer px-4 text-[12.5px] font-medium")}
           >
             <RefreshCw className={cn("size-3.5", (rerunning || loadingComparisons) && "animate-spin")} />
@@ -443,10 +309,10 @@ export default function DiagnosticsWorkspace() {
         </div>
       ) : null}
 
-      {rolesError ? (
+      {snapshotError || scheduleError ? (
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-lg bg-amber-50/75 px-3.5 py-2.5 text-[12.5px] text-amber-800 ring-1 ring-amber-500/20" role="alert">
-          <span>{rolesError}</span>
-          <button type="button" onClick={() => setReloadToken((value) => value + 1)} className="cursor-pointer border-0 bg-transparent p-0 font-medium text-amber-900 underline-offset-2 hover:underline">
+          <span>{scheduleError ? "每日安排暂时无法读取。" : "诊断记录暂时无法读取。"}</span>
+          <button type="button" disabled={rerunning || !!busyGapKey} onClick={() => setReloadToken((value) => value + 1)} className="cursor-pointer border-0 bg-transparent p-0 font-medium text-amber-900 underline-offset-2 hover:underline">
             重新读取
           </button>
         </div>
@@ -454,7 +320,7 @@ export default function DiagnosticsWorkspace() {
       {comparisonError ? (
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-lg bg-amber-50/75 px-3.5 py-2.5 text-[12.5px] text-amber-800 ring-1 ring-amber-500/20" role="alert">
           <span>{comparisonError}</span>
-          <button type="button" onClick={() => setReloadToken((value) => value + 1)} className="cursor-pointer border-0 bg-transparent p-0 font-medium text-amber-900 underline-offset-2 hover:underline">
+          <button type="button" disabled={rerunning || !!busyGapKey} onClick={() => setReloadToken((value) => value + 1)} className="cursor-pointer border-0 bg-transparent p-0 font-medium text-amber-900 underline-offset-2 hover:underline">
             重新读取
           </button>
         </div>
@@ -502,6 +368,7 @@ export default function DiagnosticsWorkspace() {
                 key={item.key}
                 type="button"
                 aria-pressed={scope === item.key}
+                disabled={rerunning || !!busyGapKey}
                 onClick={() => setScope(item.key)}
                 className={cn(
                   "cursor-pointer rounded-[6px] border-0 bg-transparent px-2.5 py-1 font-medium transition-colors",
@@ -533,19 +400,18 @@ export default function DiagnosticsWorkspace() {
               tone: "bg-slate-100 text-slate-600",
             },
             {
-              label: "硬性要求覆盖率",
+              label: "可练习要求覆盖率",
               value: kpis.coverage === null ? "—" : `${kpis.coverage}%`,
               sub: `累计命中 ${kpis.hits} / ${kpis.total} 项`,
               icon: ShieldCheck,
               tone: "bg-emerald-50 text-emerald-600",
             },
             {
-              label: "高 ROI 待补短板",
-              value: `${highRoiGaps.filter((gap) => !addedGapKeys.has(gap.key)).length} 项`,
+              label: "多岗位共同短板",
+              value: `${pendingHigh.length} 项`,
               sub: addedGapKeys.size ? `已有 ${addedGapKeys.size} 项加入安排` : "优先攻克影响面最大项",
-              /* 没有高 ROI 待补项时不是「绿色的火苗」，而是「已经清空」的对勾。 */
-              icon: highRoiGaps.some((gap) => !addedGapKeys.has(gap.key)) ? Flame : CheckCircle2,
-              tone: highRoiGaps.some((gap) => !addedGapKeys.has(gap.key)) ? "bg-amber-50 text-amber-600" : "bg-emerald-50 text-emerald-600",
+              icon: pendingHigh.length ? Flame : CheckCircle2,
+              tone: pendingHigh.length ? "bg-amber-50 text-amber-600" : "bg-emerald-50 text-emerald-600",
             },
           ].map((card) => {
             const Icon = card.icon;
@@ -569,7 +435,7 @@ export default function DiagnosticsWorkspace() {
         <div className={cn(SURFACE_CARD, "p-10 text-center text-[13px] text-slate-500")} role="status">
           正在读取岗位诊断…
         </div>
-      ) : !roles?.length ? (
+      ) : !aggregate ? null : !allRoles.length ? (
         <div className={cn(SURFACE_CARD, "p-10 text-center")}>
           <p className="m-0 text-[13px] font-medium text-slate-700">还没有可诊断的目标岗位</p>
           <p className="m-0 mt-1 text-[12px] text-slate-500">先在目标岗位里把感兴趣的岗位加入看板，再回来做横向诊断。</p>
@@ -652,7 +518,7 @@ export default function DiagnosticsWorkspace() {
                 <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11.5px] ring-1 ring-slate-900/[0.05]" role="group" aria-label="筛选待补项">
                   {([
                     { key: "all" as const, label: "全部" },
-                    { key: "high" as const, label: "高 ROI" },
+                    { key: "high" as const, label: "共同短板" },
                     { key: "todo" as const, label: "未加入" },
                     { key: "added" as const, label: "已加入" },
                   ]).map((item) => (
@@ -672,15 +538,15 @@ export default function DiagnosticsWorkspace() {
                 </div>
                 <button
                   type="button"
-                  disabled={busyGapKey === "__batch__" || !highRoiGaps.some((gap) => !addedGapKeys.has(gap.key))}
-                  onClick={() => void addHighRoiGaps()}
-                  title={highRoiGaps.some((gap) => !addedGapKeys.has(gap.key)) ? undefined : "当前暂无高 ROI 待补项"}
+                  disabled={!schedule || !!busyGapKey || rerunning || !pendingHigh.length}
+                  onClick={() => addGaps(pendingHigh)}
+                  title={pendingHigh.length ? undefined : "暂无共同短板"}
                   className={cn(BTN_GHOST, "h-7 px-2.5 text-[11.5px] font-medium text-[#0066ff]")}
                 >
                   <ListPlus className="size-3.5" />
                   {busyGapKey === "__batch__"
                     ? "正在加入…"
-                    : highRoiGaps.some((gap) => !addedGapKeys.has(gap.key)) ? "一键加入高 ROI 项" : "当前暂无高 ROI 待补项"}
+                    : pendingHigh.length ? "加入共同短板" : "暂无共同短板"}
                 </button>
               </div>
             </div>
@@ -693,7 +559,7 @@ export default function DiagnosticsWorkspace() {
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
                         {gap.priority === "high" ? (
-                          <span className="rounded bg-rose-50 px-1.5 py-0.5 text-[10.5px] font-semibold text-rose-700 ring-1 ring-rose-600/15">高 ROI</span>
+                          <span className="rounded bg-rose-50 px-1.5 py-0.5 text-[10.5px] font-semibold text-rose-700 ring-1 ring-rose-600/15">共同短板</span>
                         ) : (
                           <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10.5px] font-semibold text-amber-700 ring-1 ring-amber-600/15">建议补</span>
                         )}
@@ -723,19 +589,16 @@ export default function DiagnosticsWorkspace() {
                       </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={busyGapKey === gap.key}
-                        onClick={() => toggleGapPractice(gap)}
-                        aria-pressed={added}
-                        className={cn(
-                          added ? cn(BTN_GHOST, "text-emerald-700 ring-emerald-600/20") : BTN_PRIMARY,
-                          "h-8 cursor-pointer px-3 text-[12px] font-medium",
-                        )}
-                      >
-                        {added ? <Check className="size-3.5" /> : <Plus className="size-3.5" />}
-                        {busyGapKey === gap.key ? "处理中…" : added ? "已加入安排" : "加入每日安排"}
-                      </button>
+                      {added ? (
+                        <Link href="/preparation" className={cn(BTN_GHOST, "h-8 px-3 text-[12px] text-emerald-700 no-underline")}>
+                          <Check className="size-3.5" />查看每日安排
+                        </Link>
+                      ) : (
+                        <button type="button" disabled={!schedule || !!busyGapKey || rerunning}
+                          onClick={() => addGaps([gap], gap.key)} className={cn(BTN_PRIMARY, "h-8 cursor-pointer px-3 text-[12px] font-medium")}>
+                          <Plus className="size-3.5" />{busyGapKey === gap.key ? "处理中…" : "加入每日安排"}
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -790,7 +653,7 @@ export default function DiagnosticsWorkspace() {
                         <th key={role.roleId} className="min-w-[140px] px-3.5 py-3 text-left">
                           <div className="text-[12.5px] font-semibold text-slate-900" title={role.title}>{roleLabels.get(role.roleId) ?? role.company ?? role.title}</div>
                           <div className="flex items-center gap-1.5 text-[11px] tabular-nums">
-                            <span className={cn("font-semibold", (role.score ?? 0) >= 88 ? "text-emerald-700" : "text-[#0066ff]")}>{role.score}%</span>
+                            <span className={cn("font-semibold", (role.score ?? 0) >= 88 ? "text-emerald-700" : "text-[#0066ff]")}>{role.score === null ? "—" : role.score + "%"}</span>
                             <span className="text-slate-400">{role.status}</span>
                           </div>
                         </th>
@@ -876,13 +739,13 @@ export default function DiagnosticsWorkspace() {
                       <span className="text-[28px] leading-none font-semibold tracking-tight text-slate-900 tabular-nums">
                         {latest.score === null ? "—" : `${latest.score}%`}
                       </span>
-                      {delta && delta.score !== null && delta.score > 0 ? (
+                      {delta && delta.score !== null && delta.score !== 0 ? (
                         <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11.5px] font-semibold text-emerald-700 ring-1 ring-emerald-600/15 tabular-nums">
-                          较上次 +{delta.score}%
+                          较上次 {delta.score > 0 ? "+" : ""}{delta.score}%
                         </span>
                       ) : (
                         <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11.5px] font-semibold text-slate-600">
-                          {previous ? "与上次持平" : "首条快照"}
+                          {!previous ? "首条快照" : delta?.score == null ? "暂无可比数据" : "与上次持平"}
                         </span>
                       )}
                     </div>
@@ -921,7 +784,7 @@ export default function DiagnosticsWorkspace() {
               <button
                 type="button"
                 onClick={rerun}
-                disabled={rerunning || loadingComparisons || !roles}
+                disabled={rerunning || loadingComparisons || !aggregate || !!busyGapKey}
                 className={cn(BTN_PRIMARY, "h-9 w-full cursor-pointer text-[12.5px] font-medium")}
               >
                 <Sparkles className="size-3.5" />
@@ -970,8 +833,8 @@ export default function DiagnosticsWorkspace() {
         roles={allRoles}
         gaps={gaps}
         addedGapKeys={addedGapKeys}
-        busyGapKey={busyGapKey}
-        onAddGap={(gap) => void addGapToSchedule(gap)}
+        busyGapKey={!schedule || rerunning ? "__loading__" : busyGapKey}
+        onAddGap={(gap) => addGaps([gap], gap.key)}
         onClose={() => setSelection(null)}
       />
 

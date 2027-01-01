@@ -193,7 +193,7 @@ export default function DiagnosticEvidenceDrawer({
           {pendingGap ? (
             <button
               type="button"
-              disabled={busyGapKey === pendingGap.key}
+              disabled={!!busyGapKey}
               onClick={() => onAddGap(pendingGap)}
               className={cn(BTN_PRIMARY, "h-9 cursor-pointer px-4 text-[12.5px] font-medium")}
             >

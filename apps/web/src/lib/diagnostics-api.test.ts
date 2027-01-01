@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { fetchDiagnosticsAggregate, fetchDiagnosticSnapshots, recordDiagnosticSnapshot, requirementDigestInput, requirementItemForGap } from "./diagnostics-api.ts";
-import type { DiagnosticGap } from "./diagnostics-aggregate.ts";
+import { fetchDiagnosticsAggregate, fetchDiagnosticSnapshots, recordDiagnosticSnapshot, bindDiagnosticGaps, scopedAggregate, snapshotFromAggregate } from "./diagnostics-api.ts";
 
 const roleId = "00000000-0000-4000-8000-000000000001";
 const aggregate = {
@@ -40,12 +39,39 @@ test("rejects malformed aggregate rows and snapshot timestamps", async () => {
   } finally { globalThis.fetch = original; }
 });
 
-test("schedule bindings use requirement hashes instead of truncated titles", () => {
-  assert.equal(requirementDigestInput("熟悉 Java"), '{"requirement":"熟悉 Java"}');
-  const requirement = { line: 1, text: "熟悉 Java", status: "not_mentioned" as const, profile_entries: [] };
-  const gap: DiagnosticGap = { key: "java", text: "熟悉 Java", roleIds: [roleId], roleTitles: ["后端工程师"], rowKeys: [`${roleId}:1`], dimension: "backend", dimensionLabel: "后端语言与框架", priority: "medium" };
-  const diagnostics = { [roleId]: { requirements: [requirement] } } as unknown as Parameters<typeof requirementItemForGap>[2];
-  const digests = new Map([[requirementDigestInput(requirement.text), "a".repeat(64)]]);
-  assert.equal(requirementItemForGap([{ id: "item-1", origin: "requirement", focus: { role_id: roleId, requirement_sha256: "a".repeat(64) } }], gap, diagnostics, digests)?.id, "item-1");
-  assert.equal(requirementItemForGap([{ id: "item-2", origin: "requirement", focus: { role_id: roleId, requirement_sha256: "b".repeat(64) } }], gap, diagnostics, digests), undefined);
+test("scope filters role labels, row identities, priority and snapshot together", async () => {
+  const original = globalThis.fetch;
+  const other = "00000000-0000-4000-8000-000000000002";
+  const requirement = { line: 1, text: "熟悉 Java", status: "not_mentioned", profile_entries: [], requirement_sha256: "a".repeat(64) };
+  const payload = {
+    ...aggregate,
+    roles: [
+      { ...aggregate.roles[0], requirements: [requirement] },
+      { ...aggregate.roles[0], role_id: other, requirements: [requirement], score: 0, total: 1, hits: 0 },
+    ],
+    gaps: [{ ...aggregate.gaps[0], priority: "high", role_ids: [roleId, other], role_titles: ["甲", "乙"], row_keys: [roleId + ":1", other + ":1"] }],
+  };
+  try {
+    globalThis.fetch = async (url) => {
+      assert.match(String(url), /include_requirements=true/);
+      return Response.json(payload);
+    };
+    const results = await fetchDiagnosticsAggregate(undefined, true);
+    const scoped = scopedAggregate(results, new Set([other]), {})!;
+    assert.deepEqual(scoped.gaps[0]?.roleTitles, ["乙"]);
+    assert.deepEqual(scoped.gaps[0]?.rowKeys, [other + ":1"]);
+    assert.equal(scoped.gaps[0]?.priority, "medium");
+    assert.deepEqual(snapshotFromAggregate(scoped, "已投递"), { scope: "已投递", roles: 1, hits: 0, gaps: 1, score: 0 });
+    const all = scopedAggregate(results, new Set([roleId, other]), {})!;
+    const first = { id: "first", title: "差距自查 · 熟悉 Java", focus: { role_id: roleId, requirement_sha256: requirement.requirement_sha256 } };
+    const second = { id: "second", title: "改过标题", focus: { ...first.focus, role_id: other } };
+    const partial = bindDiagnosticGaps(results.roles, all.gaps, [first, { ...second, section_kind: "skill_recommendations" }]);
+    assert.equal(partial.addedGapKeys.size, 0);
+    assert.deepEqual(partial.pending.get("java"), [{ ...second.focus, requirement_line: 1 }]);
+    const complete = bindDiagnosticGaps(results.roles, all.gaps, [first, { ...second, section_kind: "gap_report" }]);
+    assert.equal(complete.addedGapKeys.has("java"), true);
+    assert.equal(complete.pending.size, 0);
+    globalThis.fetch = async () => Response.json(aggregate);
+    await assert.rejects(fetchDiagnosticsAggregate(undefined, true));
+  } finally { globalThis.fetch = original; }
 });

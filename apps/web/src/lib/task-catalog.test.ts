@@ -134,3 +134,17 @@ test("an unanswered question request older than the finished report is still dro
     [finished("00000000-0000-4000-8000-000000000008", "Java 准备", "2026-12-07T11:49:00Z")]);
   assert.equal(rows.length, 0);
 });
+
+test("overview keeps legacy responses and rejects totals smaller than the report preview", async () => {
+  const original = globalThis.fetch;
+  const data = { current: null, blocked: [], waiting: [], results: [{ ...item, report_available: true, pending_action: null }] };
+  const read = () => fetchTaskOverview(new AbortController().signal);
+  try {
+    globalThis.fetch = async () => Response.json(data);
+    assert.equal((await read()).report_count, undefined);
+    globalThis.fetch = async () => Response.json({ ...data, report_count: 22 });
+    assert.equal((await read()).report_count, 22);
+    globalThis.fetch = async () => Response.json({ ...data, report_count: 0 });
+    await assert.rejects(read());
+  } finally { globalThis.fetch = original; }
+});

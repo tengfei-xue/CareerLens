@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import ExperienceFollowups from "../../../../components/research/experience-followups";
 import { flushSync } from "react-dom";
 import Link from "../../../../components/research/task-history-link";
-import { downloadReportMarkdown, evidenceForClaim } from "../../../../lib/report-view";
+import ReportView, { downloadReportMarkdown, evidenceForClaim } from "../../../../lib/report-view";
 import type { ResearchReport } from "../../../../lib/research-api";
 import { fetchResearchReport, fetchResearchStatus } from "../../../../lib/research-api";
 import type { ResearchStatus } from "../../../../lib/research-api";
@@ -14,7 +14,7 @@ import Icon from "../../../../components/ui/icon";
 import PageHeader from "../../../../components/ui/page-header";
 import SideDrawer, { ConfirmDialog } from "../../../../components/ui/overlays";
 import { ErrorNotice, LoadingRegion } from "../../../../components/ui/states";
-import { Badge, Button } from "../../../../components/ui/shadcn";
+import { Button } from "../../../../components/ui/shadcn";
 import ReportPlanAction from "../../../../components/report-plan-action";
 import CitationSourcePreview from "../../../../components/research/citation-source-preview";
 import PreviousReportLink from "../../../../components/research/previous-report-link";
@@ -137,6 +137,9 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
         </ErrorNotice>
       ) : null}
 
+      {report && !busy && !preparation ? (
+        <ReportView report={report} taskId={validId} onOpenEvidence={setOpenClaim} onExport={setExportFormat} />
+      ) : null}
       {report && !busy && preparation ? (
         <ReportDetailShell
           report={report}

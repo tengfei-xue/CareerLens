@@ -674,6 +674,12 @@ export async function saveRoleRequirementDecision(
   }
 }
 
+export function validComparisonRequirements(value: unknown): value is RoleRequirement[] {
+  return Array.isArray(value) && validSkillCoverage(value) && validRequirementDetails(value) &&
+    value.every((item, index) => item.line === index + 1 && nonempty(item.text, 12000) &&
+      ["related_background", "not_mentioned"].includes(item.status));
+}
+
 export async function fetchRoleProfileComparison(id: string): Promise<RoleProfileComparison> {
   const data = record(await request("/v1/roles/" + encodeURIComponent(id) + "/profile-comparison"));
   if (data.schema_version !== "role-profile-comparison-v1" || data.role_id !== id ||

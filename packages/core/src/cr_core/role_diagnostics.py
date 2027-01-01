@@ -6,7 +6,7 @@ from collections.abc import Iterable
 
 from sqlalchemy import Engine
 
-from cr_core.preparation import compare_profile_requirements
+from cr_core.preparation import compare_profile_requirements, requirement_sha256
 from cr_core.profile import get_profile
 from cr_core.requirement_dimensions import (
     DIMENSION_LABELS,
@@ -129,13 +129,22 @@ def aggregate_comparisons(
     }
 
 
-def role_diagnostic_aggregate(engine: Engine, identity: WorkspaceContext) -> dict[str, object]:
+def role_diagnostic_aggregate(
+    engine: Engine, identity: WorkspaceContext, *, include_requirements: bool = False
+) -> dict[str, object]:
     profile = get_profile(engine, identity)
     rows = []
     for role in list_roles(engine, identity):
         requirements, _ = compare_profile_requirements(profile, str(role.get("description") or ""))
         rows.append((role, requirements))
     result = aggregate_comparisons(rows)
+    if include_requirements:
+        # The matrix, evidence drawer and write commands share these exact comparison rows.
+        for summary, (_, requirements) in zip(result["roles"], rows, strict=True):
+            summary["requirements"] = [
+                {**item, "requirement_sha256": requirement_sha256(item["text"])}
+                for item in requirements
+            ]
     return {
         **result,
         "profile_revision": profile.get("revision", 0),

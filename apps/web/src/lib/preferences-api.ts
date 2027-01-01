@@ -181,14 +181,23 @@ function parseTaskReminders(value: unknown): TaskReminder[] {
     return { task_id: row.task_id, goal: row.goal, updated_at: row.updated_at, kind: row.kind as TaskReminderKind };
   });
 }
-export async function fetchTaskReminders(): Promise<TaskReminder[]> {
+export async function fetchTaskReminders(signal?: AbortSignal): Promise<TaskReminder[]> {
   const response = await readFetch(ORIGIN + "/v1/task-reminders", {
     cache: "no-store", credentials: API_CREDENTIALS,
-  });
+  }, { signal });
   if (!response.ok) throw new TaskRemindersApiError(response.status);
   return parseTaskReminders(await response.json());
 }
 export function formatPreferenceTime(value: string | null, timezone: DisplayTimezone): string {
   if (!value || !Number.isFinite(Date.parse(value))) return "—";
   return new Intl.DateTimeFormat("zh-CN", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(value));
+}
+
+export function taskReminderLink(item: TaskReminder) {
+  const path = "/research/" + item.task_id;
+  return {
+    key: [item.task_id, item.kind, item.updated_at].join(":"),
+    href: item.kind === "results" ? path + "/report" : path,
+    label: { questions: "补充回答", results: "查看报告", interrupted: "查看进度" }[item.kind],
+  };
 }

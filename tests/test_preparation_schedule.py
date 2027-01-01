@@ -6,11 +6,14 @@ from uuid import UUID
 
 import pytest
 from cr_core.preparation_schedule import Availability, ScheduleItem, local_day, preview_schedule
-from cr_core.preparation_schedule_service import (
-    RoleFocus,
+from cr_core.preparation_schedule_items import (
+    FocusReference,
+    PracticeSuggestion,
     StoredItem,
-    _collapse_duplicate_focus_items,
+    collapse_duplicate_focus_items,
+    merge_practices,
 )
+from cr_core.preparation_schedule_service import RoleFocus
 from pydantic import ValidationError
 
 MONDAY = date(2026, 11, 16)
@@ -147,14 +150,14 @@ def test_duplicate_requirement_rows_collapse_only_untouched_suggestions():
             }
         )
 
-    kept, dropped = _collapse_duplicate_focus_items(
+    kept, dropped = collapse_duplicate_focus_items(
         [stored(1, scheduled_date=MONDAY), stored(2, scheduled_date=MONDAY + timedelta(days=2))]
     )
     assert dropped == 1
     assert [row.status for row in kept] == ["suggested", "removed"]
     assert kept[0].id == UUID(int=1)
 
-    kept, dropped = _collapse_duplicate_focus_items(
+    kept, dropped = collapse_duplicate_focus_items(
         [
             stored(1),
             stored(2, status="completed", completed_at=datetime(2026, 11, 16, tzinfo=timezone.utc)),
@@ -162,7 +165,7 @@ def test_duplicate_requirement_rows_collapse_only_untouched_suggestions():
     )
     assert dropped == 1 and kept[0].status == "removed" and kept[1].status == "completed"
 
-    kept, dropped = _collapse_duplicate_focus_items(
+    kept, dropped = collapse_duplicate_focus_items(
         [stored(1), stored(2), stored(3, status="skipped")]
     )
     assert dropped == 2
@@ -334,3 +337,33 @@ def test_today_uses_local_calendar_including_dst_and_requires_aware_clock():
         local_day(datetime(2026, 11, 16), "UTC")
     with pytest.raises(ValueError):
         local_day(now, "arbitrary")
+
+
+def test_renamed_practice_remains_bound_across_report_and_diagnostic_imports():
+    focus = FocusReference(role_id=UUID(int=1), requirement_sha256="b" * 64)
+    spec = PracticeSuggestion(
+        item_id=UUID(int=2),
+        focus=focus,
+        kind="gap_report",
+        requirement="Java",
+        actions=[],
+        origin="requirement",
+    )
+    edited = spec.new_item().model_copy(update={"title": "我的练习", "priority": 1})
+    report = PracticeSuggestion(
+        item_id=UUID(int=3),
+        focus=focus,
+        kind="gap_report",
+        requirement="Java",
+        actions=[],
+        origin="report",
+        task_id=UUID(int=4),
+        report_id=UUID(int=5),
+        legacy_key="gap_report:1",
+    )
+    removed = report.new_item().model_copy(update={"status": "removed"})
+    result = merge_practices([removed, edited], [report])
+    assert result.items == [removed, edited]
+    assert result.item_id == edited.id
+    assert result.restored == result.imported == 0
+    assert merge_practices([], [report, spec, report]).imported == 1

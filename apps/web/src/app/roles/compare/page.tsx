@@ -277,7 +277,7 @@ export default function RolesComparePage() {
                 <th scope="col" className="w-[10%] px-3 py-3 text-12 font-normal text-ink-muted">岗位要求</th>
                 <th scope="col" className="w-[12%] px-3 py-3 text-12 font-normal text-ink-muted">经历有对应</th>
                 <th scope="col" className="w-[13%] px-3 py-3 text-12 font-normal text-ink-muted">背景暂未提及</th>
-                <th scope="col" className="w-[19%] px-3 py-3 text-12 font-normal text-ink-muted">覆盖情况</th>
+                <th scope="col" className="w-[19%] px-3 py-3 text-12 font-normal text-ink-muted">全部要求覆盖率</th>
                 <th scope="col" className="w-[17%] py-3 pl-3 pr-6 text-right text-12 font-normal text-ink-muted">操作</th>
               </tr>
             </thead>

@@ -106,10 +106,14 @@ def _view(row: UserPreference | None) -> dict:
     }
 
 
+def _report_notifications(row: UserPreference | None) -> bool:
+    return bool(row and (row.notify_report_done or row.remind_results))
+
+
 def _reminders(row: UserPreference | None) -> dict[str, bool]:
     return {
         "questions": row.remind_questions if row else False,
-        "results": row.remind_results if row else False,
+        "results": _report_notifications(row),
         "interrupted": row.remind_interrupted if row else False,
     }
 
@@ -127,7 +131,7 @@ def _preparation(row: UserPreference | None) -> dict:
         "daily_minutes": row.daily_minutes if row else 30,
         "preferred_days": list(row.preferred_days) if row else [1, 2, 3, 4, 5],
         "global_note": (row.global_note or "") if row else "",
-        "notify_report_done": row.notify_report_done if row else False,
+        "notify_report_done": _report_notifications(row),
         "notify_overdue": row.notify_overdue if row else False,
     }
 
@@ -136,6 +140,17 @@ def _privacy(row: UserPreference | None) -> dict[str, bool]:
     return {
         "use_personal_background": row.use_personal_background if row else True,
         "use_saved_sources": row.use_saved_sources if row else True,
+    }
+
+
+def schedule_preferences(session, identity: WorkspaceContext) -> dict:
+    row = session.get(UserPreference, (identity.workspace_id, identity.actor_id))
+    values = _preparation(row)
+    return {
+        "timezone": row.timezone if row else "Asia/Shanghai",
+        "daily_minutes": values["daily_minutes"],
+        "preferred_days": values["preferred_days"],
+        "notify_overdue": values["notify_overdue"],
     }
 
 
@@ -245,6 +260,11 @@ def save_preferences(engine: Engine, identity: WorkspaceContext, payload: SavePr
                 "notify_overdue",
             )
         }
+        # Both clients control one preference. The settings panel submits the legacy
+        # reminders object unchanged alongside the user's explicit new switch.
+        if payload.notify_report_done is not None:
+            reminders["results"] = payload.notify_report_done
+        preparation["notify_report_done"] = reminders["results"]
         preparation["global_note"] = (
             payload.global_note
             if "global_note" in payload.model_fields_set

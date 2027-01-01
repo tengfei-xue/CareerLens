@@ -3,6 +3,7 @@
 from uuid import uuid4
 
 import pytest
+from cr_core.preparation import requirement_sha256
 from cr_core.requirement_dimensions import (
     classify_dimension,
     is_constraint_requirement,
@@ -172,3 +173,12 @@ def test_aggregate_endpoint_reads_saved_profile_and_roles(db, local_headers, aut
         assert by_id["backend"]["requirement_count"] == 1
         assert [gap["text"] for gap in data["gaps"]] == ["熟悉 Kafka 异步削峰"]
         assert data["profile_revision"] == 1
+        assert "requirements" not in data["roles"][0]
+        detailed = client.get(
+            "/v1/diagnostics/aggregate?include_requirements=true", headers=local_headers
+        ).json()
+        assert detailed["kpis"] == data["kpis"]
+        assert detailed["roles"][0]["requirements"] == [
+            {**row, "requirement_sha256": requirement_sha256(row["text"])}
+            for row in comparison["requirements"]
+        ]

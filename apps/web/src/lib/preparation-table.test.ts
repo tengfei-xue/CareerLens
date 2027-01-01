@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addDays, comparePreparationItems, filterPreparationItems, nextMonday, preparationDateLabel } from "./preparation-table.ts";
-import type { ScheduleItem } from "./preparation-schedule-api.ts";
+import { availabilityFor, addDays, comparePreparationItems, filterPreparationItems, nextMonday, preparationDateLabel } from "./preparation-table.ts";
+import type { Schedule, ScheduleItem } from "./preparation-schedule-api.ts";
 
 const item = (id: string, status: ScheduleItem["status"], scheduled_date: string | null): ScheduleItem => ({
   id, title: id, instructions: "", estimated_minutes: 30, priority: 2, origin: "manual", status,
@@ -28,4 +28,17 @@ test("preparation dates support arbitrary quick shortcuts across month and week"
   assert.equal(preparationDateLabel("2026-12-21", "2026-12-21"), "今天 12/21");
   assert.equal(preparationDateLabel("2026-12-22", "2026-12-21"), "周二 12/22");
   assert.equal(preparationDateLabel(null, "2026-12-21"), "未排期");
+});
+
+test("首次排期读取偏好，后续优先采用上次确认的排期", () => {
+  const plan: Schedule = { items: [], revision: 0, today: "2026-12-21", updated_at: null, timezone: "UTC", availability: null,
+    planning_defaults: { daily_minutes: 15, preferred_days: [6, 7], timezone: "UTC", notify_overdue: true } };
+  const initial = availabilityFor(plan);
+  assert.equal(initial.daily_minutes, 15);
+  assert.equal(initial.weekly_minutes, 30);
+  assert.deepEqual(initial.preferred_weekdays, [6, 7]);
+  const saved = { ...plan, availability: { ...initial, daily_minutes: 60, weekly_minutes: 100, target_date: "2027-02-01" } };
+  assert.equal(availabilityFor(saved).weekly_minutes, 100);
+  assert.equal(availabilityFor(saved).target_date, "2027-02-01");
+  assert.deepEqual(availabilityFor(saved, true), initial);
 });

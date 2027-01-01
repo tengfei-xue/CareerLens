@@ -1,7 +1,4 @@
-/* 岗位匹配页的跨岗位聚合：把每个已保存岗位的真实对照结果（profile-comparison）
-   折算成「能力维度覆盖」「横向对照矩阵」「跨岗位短板」与 KPI。
-   后端没有跨岗位维度聚合、没有短板建议文案，这里全部基于真实要求条目实时计算：
-   认不出的要求归入「其他要求」，不编造维度得分。 */
+/* 服务端返回每条要求的维度和对照结果。旧数据缺少维度时按原文和技能归类。 */
 
 import { isSoftSkillRequirement, matchRows, type RoleMatchRow } from "./role-view.ts";
 import { matchPercent, requirementHits } from "./role-match.ts";
@@ -99,8 +96,8 @@ export function dimensionShort(id: DimensionId): string {
   return DIMENSION_BY_ID.get(id)?.short ?? "其他";
 }
 
-/* 一条要求归到哪个维度：只在原文与对照识别出的技能名里找，找不到就是「其他要求」。 */
 export function classifyRequirement(item: RoleRequirement): DimensionId {
+  if (item.dimension && DIMENSION_BY_ID.has(item.dimension as DimensionId)) return item.dimension as DimensionId;
   const haystack = `${item.text} ${(item.skill_coverage ?? []).map((skill) => skill.name).join(" ")}`;
   for (const dimension of DIMENSIONS) {
     if (dimension.patterns.some((pattern) => pattern.test(haystack))) return dimension.id;
@@ -125,7 +122,7 @@ export type RoleDiagnosticInput = {
   title: string;
   company: string | null;
   location: string | null;
-  /** 看板列名：关注中 / 准备中 / 已就绪。 */
+  /** 看板列名：关注中 / 准备中 / 已投递。 */
   status: string;
   requirements: readonly RoleRequirement[];
   comparison: ComparisonState;
@@ -151,8 +148,9 @@ function emptyCells(): Record<DimensionId, DimensionCell> {
    没有要求 = 未要求；全部命中 = 强命中；部分命中 = 基本匹配；一条都没命中 = 待补充。 */
 export function roleDiagnostic(input: RoleDiagnosticInput): RoleDiagnostic {
   const cells = emptyCells();
-  const rows = matchRows(input.requirements, input.roleId);
-  input.requirements.forEach((item, index) => {
+  const practice = input.requirements.filter((item) => !item.soft_skill && !item.constraint);
+  const rows = matchRows(practice, input.roleId);
+  practice.forEach((item, index) => {
     const row = rows[index]!;
     const cell = cells[classifyRequirement(item)];
     cell.rows.push(row);
@@ -164,14 +162,14 @@ export function roleDiagnostic(input: RoleDiagnosticInput): RoleDiagnostic {
       : cell.hits === cell.rows.length ? "strong"
         : cell.hits > 0 ? "partial" : "gap";
   }
-  const hits = input.requirements.filter(requirementHits).length;
+  const hits = practice.filter(requirementHits).length;
   return {
     ...input,
     cells,
     hits,
-    gaps: input.requirements.length - hits,
-    total: input.requirements.length,
-    score: matchPercent(input.requirements),
+    gaps: practice.length - hits,
+    total: practice.length,
+    score: matchPercent(practice),
   };
 }
 

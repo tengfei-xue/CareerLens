@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import Icon from "../ui/icon";
 import { cn } from "../ui/lib/utils";
+import TaskReminders from "./task-reminders";
 import PrimaryNav from "./primary-nav";
 import AccountMenu from "./account-menu";
 import AuthGate, { GateErrorPanel, SignedOutPanel, useWorkspaceGate } from "./auth-gate";
@@ -19,6 +20,10 @@ const NO_TRAIL_PARENTS = new Set(["/", "/settings", "/sources"]);
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "/";
   if (pathname === "/auth") return <>{children}</>;
+  return <WorkspaceShell pathname={pathname}>{children}</WorkspaceShell>;
+}
+
+function WorkspaceShell({ children, pathname }: { children: React.ReactNode; pathname: string }) {
   /* 首页、我的背景、目标岗位、岗位匹配与开始准备使用浅冷灰画布。
      我的资料是白底平面文档流：画布与内容同色，只靠 1px 细线与留白分层，不套卡片。 */
   const isHome = pathname === "/" || pathname === "/profile" || pathname === "/roles" || pathname === "/diagnostics";
@@ -194,6 +199,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               </nav>
             ) : null}
             {/* 登录确认期间外壳照常渲染，只把内容区换成状态说明；不能让整页变成空白。 */}
+            {gate === "signed_in" ? <TaskReminders pathname={pathname} /> : null}
             <PendingPlanNav.Provider value={setPendingPlanPath}>
               {gate === "signed_in" ? children
                 : gate === "checking" ? <p className="m-0 py-10 text-14 text-ink-secondary" role="status">正在确认登录状态…</p>

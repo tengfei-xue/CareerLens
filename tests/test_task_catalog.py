@@ -468,3 +468,22 @@ def test_remove_failed_task_rejects_wrong_owner_state_and_version(db, artifact):
             )
             is None
         )
+
+
+@pytest.mark.integration
+def test_overview_counts_all_readable_reports_but_only_returns_the_latest_three(db):
+    owner, other = new_identity(db), new_identity(db)
+    for actor in [owner, owner, owner, owner, other]:
+        handle = create_task(db.app, actor, "SQL 准备")
+        lease = claim_run(db.app, actor, handle.run_id, "catalog-test-worker")
+        body = {
+            "schema_version": "research-report-v1",
+            "adapter": "synthetic-test",
+            "goal": lease.goal,
+            "claims": [],
+            "unknowns": ["测试未采集外部资料"],
+        }
+        persist_report(db.app, actor, lease, ReportDraft(body=body, claims=()), outcome="partial")
+    summary = task_overview(db.app, owner)
+    assert summary["report_count"] == 4 and len(summary["results"]) == 3
+    assert task_overview(db.app, other)["report_count"] == 1

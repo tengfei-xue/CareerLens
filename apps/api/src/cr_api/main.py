@@ -886,9 +886,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     @app.get("/v1/diagnostics/aggregate")
-    async def read_role_diagnostic_aggregate(request: Request):
+    async def read_role_diagnostic_aggregate(request: Request, include_requirements: bool = False):
         return await run_in_threadpool(
-            role_diagnostic_aggregate, engine, controlled_identity(request)
+            role_diagnostic_aggregate,
+            engine,
+            controlled_identity(request),
+            include_requirements=include_requirements,
         )
 
     @app.get("/v1/roles/{role_id}/preparation-context")

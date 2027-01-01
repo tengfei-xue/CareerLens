@@ -1,4 +1,5 @@
-import type { ScheduleItem } from "./preparation-schedule-api.ts";
+import { DEFAULT_PREPARATION } from "./preferences-api.ts";
+import type { Availability, Schedule, ScheduleItem } from "./preparation-schedule-api.ts";
 
 export type PreparationScope = "all" | "today" | "backlog";
 export type PreparationStatus = "all" | "pending" | "completed" | "skipped";
@@ -38,4 +39,19 @@ export function preparationDateLabel(value: string | null, today: string): strin
   if (value === today) return `今天 ${date}`;
   const weekday = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][new Date(value + "T00:00:00Z").getUTCDay()];
   return `${weekday} ${date}`;
+}
+
+export function availabilityFor(plan: Schedule, usePreferences = false): Availability {
+  const previous = usePreferences ? null : plan.availability;
+  const defaults = plan.planning_defaults ?? DEFAULT_PREPARATION;
+  const days = previous?.preferred_weekdays ?? defaults.preferred_days;
+  const minutes = previous?.daily_minutes ?? defaults.daily_minutes;
+  return {
+    timezone: previous?.timezone ?? plan.planning_defaults?.timezone ?? plan.timezone,
+    start_date: previous && previous.start_date > plan.today ? previous.start_date : plan.today,
+    target_date: previous && previous.target_date >= plan.today ? previous.target_date : addDays(plan.today, 27),
+    daily_minutes: minutes,
+    weekly_minutes: previous?.weekly_minutes ?? minutes * days.length,
+    preferred_weekdays: [...days],
+  };
 }

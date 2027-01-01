@@ -1,3 +1,4 @@
+import type { ScheduleItem } from "./preparation-schedule-api.ts";
 import type {
   PreparationOutputKind,
   PreparationReport,
@@ -174,7 +175,15 @@ export function importedTitles(items: readonly { source_task_id: string | null; 
   return addedTitles(items.filter((item) => item.source_task_id === taskId).map((item) => item.title));
 }
 
-export type ScheduleRef = { id: string; source_task_id: string | null; title: string; focus?: { role_id: string; requirement_sha256: string } };
+export type ScheduleRef = { section_kind?: PreparationOutputKind; id: string; source_task_id: string | null; title: string; focus?: { role_id: string; requirement_sha256: string } };
+
+export function matchesSection(item: Pick<ScheduleRef, "section_kind" | "title">, kind: PreparationOutputKind): boolean {
+  return item.section_kind ? item.section_kind === kind : item.title.startsWith(SCHEDULE_LABELS[kind] + " · ");
+}
+
+export function removableReportPractice(item: Pick<ScheduleItem, "source_task_id" | "status" | "user_override" | "priority">, taskId: string): boolean {
+  return item.source_task_id === taskId && item.status === "suggested" && !item.user_override && item.priority === 2;
+}
 
 export async function importedActionKeys(
   items: readonly ScheduleRef[],
@@ -201,7 +210,7 @@ export async function importedActionIds(
       const hash = Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
       const match = items.find((item) => item.focus?.role_id === roleId
         && item.focus.requirement_sha256 === hash
-        && item.title.startsWith(`${SCHEDULE_LABELS[row.kind]} · `));
+        && matchesSection(item, row.kind));
       if (match) keyed.set(row.key, match.id);
     }
   }

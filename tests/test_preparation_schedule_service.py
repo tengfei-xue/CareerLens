@@ -531,3 +531,156 @@ def test_capacity_exposes_removed_records_and_preserves_existing_actions_at_limi
         db.app, owner, rows[1].id, ChangeItem(expected_revision=2, action="complete"), now=NOW
     )
     assert changed["revision"] == 3 and changed["capacity"] == removed["capacity"]
+
+
+def test_schedule_preferences_manual_role_edit_and_undo(db):
+    from cr_core.preferences import SavePreferences, save_preferences
+
+    owner, other = new_identity(db), new_identity(db)
+    save_preferences(
+        db.app,
+        owner,
+        SavePreferences(
+            expected_revision=0,
+            timezone="America/Los_Angeles",
+            daily_minutes=15,
+            preferred_days=[6, 7],
+            notify_overdue=True,
+        ),
+    )
+    before = get_schedule(db.app, owner, now=NOW.replace(hour=3))
+    assert before["today"] == "2026-11-15"
+    assert before["planning_defaults"] == {
+        "timezone": "America/Los_Angeles",
+        "daily_minutes": 15,
+        "preferred_days": [6, 7],
+        "notify_overdue": True,
+    }
+    role = save_role(db.app, owner, role_request(uuid4(), 0))
+    payload = manual(role_id=role["id"])
+    with pytest.raises(ScheduleError, match="schedule_role_not_found"):
+        add_manual_item(db.app, other, payload)
+    saved = add_manual_item(db.app, owner, payload)
+    assert saved["items"][0]["manual_role_id"] == str(role["id"])
+    edited = change_schedule_item(
+        db.app,
+        owner,
+        payload.id,
+        ChangeItem(
+            expected_revision=1,
+            action="edit",
+            title="复盘练习",
+            role_id=None,
+            target_status="completed",
+        ),
+        now=NOW,
+    )
+    assert edited["revision"] == 2 and edited["items"][0]["status"] == "completed"
+    assert "manual_role_id" not in edited["items"][0]
+    noted = change_schedule_item(
+        db.app,
+        owner,
+        payload.id,
+        ChangeItem(expected_revision=2, action="complete", completion_note="我的记录"),
+    )
+    change_schedule_item(
+        db.app, owner, payload.id, ChangeItem(expected_revision=3, action="remove")
+    )
+    restored = change_schedule_item(
+        db.app, owner, payload.id, ChangeItem(expected_revision=4, action="restore")
+    )
+    assert restored["items"] == noted["items"]
+    assert restored["capacity"]["used"] == 1
+    with pytest.raises(ScheduleError, match="schedule_invalid_transition"):
+        change_schedule_item(
+            db.app, owner, payload.id, ChangeItem(expected_revision=5, action="restore")
+        )
+
+
+def test_diagnostic_gaps_validate_scope_and_commit_as_one_revision(db):
+    from cr_core.preparation_schedule_service import (
+        AddGaps,
+        GapSelection,
+        RemoveItems,
+        add_diagnostic_gaps,
+        remove_schedule_items,
+    )
+
+    owner = new_identity(db)
+    replace_profile(
+        db.app,
+        owner,
+        ReplaceProfile(
+            request_id=uuid4(), expected_revision=0, content={"basics": {"summary": "Python"}}
+        ),
+    )
+    roles = [
+        save_role(
+            db.app,
+            owner,
+            role_request(uuid4(), 0, title=title).model_copy(
+                update={"description": "Kubernetes 运维"}
+            ),
+        )
+        for title in ["Platform Engineer", "Cloud Engineer"]
+    ]
+    selections = [
+        GapSelection(
+            role_id=role["id"],
+            requirement_line=1,
+            requirement_sha256=requirement_sha256("Kubernetes 运维"),
+        )
+        for role in roles
+    ]
+    with pytest.raises(ScheduleError, match="schedule_role_focus_stale"):
+        add_diagnostic_gaps(
+            db.app,
+            owner,
+            AddGaps(
+                expected_revision=0,
+                requirements=[
+                    selections[0],
+                    selections[1].model_copy(update={"requirement_sha256": "0" * 64}),
+                ],
+            ),
+        )
+    assert get_schedule(db.app, owner)["revision"] == 0
+    saved = add_diagnostic_gaps(
+        db.app, owner, AddGaps(expected_revision=0, requirements=selections)
+    )
+    assert saved["revision"] == 1 and len(saved["items"]) == 2
+    ids = [item["id"] for item in saved["items"]]
+    with pytest.raises(ScheduleError, match="schedule_item_not_found"):
+        remove_schedule_items(
+            db.app, owner, RemoveItems(expected_revision=1, item_ids=[ids[0], uuid4()])
+        )
+    assert get_schedule(db.app, owner)["items"] == saved["items"]
+    removed = remove_schedule_items(db.app, owner, RemoveItems(expected_revision=1, item_ids=ids))
+    assert removed["revision"] == 2 and not removed["items"]
+    with pytest.raises(ScheduleError, match="schedule_revision_conflict"):
+        remove_schedule_items(db.app, owner, RemoveItems(expected_revision=1, item_ids=ids))
+    again = add_diagnostic_gaps(
+        db.app, owner, AddGaps(expected_revision=2, requirements=selections)
+    )
+    assert again["items"] == saved["items"]
+    item_id = UUID(ids[0])
+    change_schedule_item(
+        db.app, owner, item_id, ChangeItem(expected_revision=3, action="edit", title="新标题")
+    )
+    edited = change_schedule_item(
+        db.app,
+        owner,
+        item_id,
+        ChangeItem(expected_revision=4, action="complete", completion_note="复盘记录"),
+        now=NOW,
+    )
+    assert edited["items"][0]["section_kind"] == "gap_report"
+    remove_schedule_items(db.app, owner, RemoveItems(expected_revision=5, item_ids=ids))
+    preview = preview_plan(
+        db.app, owner, PreviewRequest(expected_revision=6, availability=availability()), now=NOW
+    )
+    assert not preview["items"]
+    restored = add_diagnostic_gaps(
+        db.app, owner, AddGaps(expected_revision=6, requirements=selections)
+    )
+    assert restored["items"] == edited["items"]

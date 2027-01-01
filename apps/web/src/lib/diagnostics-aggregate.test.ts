@@ -131,3 +131,17 @@ test("最近一次变化与上一次快照逐项相减", () => {
   assert.deepEqual(snapshotDelta(latest, null), { score: null, hits: 0, gaps: 0, roles: 0 });
   assert.equal(snapshotDelta(null, previous), null);
 });
+
+test("岗位矩阵和单岗得分只统计可练习要求，原始要求仍可查阅", () => {
+  const view = roleDiagnostic(role("id", "已投递", [
+    { ...requirement(1, "本科", false), constraint: true },
+    { ...requirement(2, "善于沟通", false), soft_skill: true },
+    requirement(3, "熟练掌握 Java", true),
+  ]));
+  assert.equal(view.score, 100);
+  assert.equal(view.requirements.length, 3);
+  assert.equal(view.total, 1);
+  assert.equal(view.cells.other.rows.length, 0);
+  assert.equal(classifyRequirement({ ...requirement(1, "Java", true), dimension: "sys" }), "sys");
+  assert.equal(view.cells.backend.rows[0]?.key, "id:3");
+});

@@ -17,7 +17,7 @@ from cr_core.research.user_interaction import (
     wait_for_preparation_answers,
 )
 from cr_core.research.user_questions import UserAnswer
-from sqlalchemy import text
+from sqlalchemy import event, text
 from test_database import db as db
 from test_preparation_execution import convert, preparation, source
 from test_preparation_execution import isolated_workspace as isolated_workspace
@@ -211,3 +211,23 @@ def test_wait_requires_current_live_worker_fence(db, artifact):
             wait_for_preparation_answers(db.app, identity, changed)
     assert get_task_interaction(db.app, identity, task_id)["available"] is False
     assert counts(db, task_id).status == "running"
+
+
+def test_expiry_while_writing_questions_rolls_back_pending_batch(db, artifact):
+    identity, task_id, lease = running(db, artifact)
+
+    def expire_before_release(conn, cursor, statement, parameters, context, many):
+        if "INSERT INTO task_user_questions" in statement:
+            conn.execute(
+                text("UPDATE research_runs SET lease_until=clock_timestamp() WHERE id=:id"),
+                {"id": lease.run_id},
+            )
+
+    event.listen(db.app, "before_cursor_execute", expire_before_release)
+    try:
+        with pytest.raises(FencedRunError):
+            wait_for_preparation_answers(db.app, identity, lease)
+    finally:
+        event.remove(db.app, "before_cursor_execute", expire_before_release)
+    assert counts(db, task_id).status == "running"
+    assert wait_for_preparation_answers(db.app, identity, lease)["status"] == "waiting_user"

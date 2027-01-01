@@ -18,15 +18,26 @@ def task_lifecycle(
     *,
     retry_available: bool,
     resume_available: bool,
+    can_control: bool = True,
+    pause_requested: bool = False,
+    cancel_requested: bool = False,
 ) -> dict[str, object]:
     """Return additive presentation and interaction capabilities for a task."""
     actions: list[str] = []
     requires_user_action = False
-    if status == "waiting_user":
+    if status in {"succeeded", "partial"}:
+        actions.append("view_report")
+    elif not can_control:
+        # Shared legacy tasks are readable by members, but web mutations require ownership.
+        actions = []
+    elif status == "waiting_user":
         actions.append("answer_questions")
         requires_user_action = True
     elif status in {"queued", "running"}:
-        actions.extend(("pause", "cancel"))
+        if not cancel_requested:
+            if not pause_requested:
+                actions.append("pause")
+            actions.append("cancel")
     elif status == "paused":
         if resume_available:
             actions.append("resume")
@@ -42,8 +53,6 @@ def task_lifecycle(
         if retry_available:
             actions.insert(0, "retry")
             requires_user_action = True
-    elif status in {"succeeded", "partial"}:
-        actions.append("view_report")
 
     return {
         "is_terminal": status in TERMINAL_STATUSES,

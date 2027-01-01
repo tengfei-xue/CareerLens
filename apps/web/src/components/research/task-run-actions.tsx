@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { sameControlTarget, taskControls } from "../../lib/task-run-view";
 import { RotateCw } from "lucide-react";
 import { ConfirmDialog } from "../ui/overlays";
 import { BTN_GHOST, BTN_PRIMARY } from "../ui/saas-surface";
@@ -10,6 +11,8 @@ import {
   type ResearchStatus,
 } from "../../lib/research-api";
 
+type Action = "pause" | "cancel" | "resume" | "close" | "retry";
+
 const FOCUS_RING = "focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_rgba(0,102,255,0.14)]";
 
 export default function TaskRunActions({ status, resumeAvailable, onRefresh }: {
@@ -17,21 +20,15 @@ export default function TaskRunActions({ status, resumeAvailable, onRefresh }: {
   resumeAvailable: boolean;
   onRefresh: () => void;
 }) {
-  const [choice, setChoice] = useState<"pause" | "cancel" | "resume" | "close" | "retry" | null>(null);
+  const [dialog, setDialog] = useState<{ action: Action; target: ResearchStatus } | null>(null);
+  const choice = dialog?.action;
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const submitting = useRef(false);
   const retryIdentity = useRef<{ version: number; runId: string; requestId: string } | null>(null);
-  const actions = status.available_actions;
-  const offers = (action: string, legacy: boolean) => actions ? actions.includes(action) : legacy;
-  const canPause = offers("pause", ["queued", "running"].includes(status.status));
-  const canCancel = offers("cancel", ["queued", "running", "paused"].includes(status.status));
-  const canResume = offers("resume", status.status === "paused") && resumeAvailable;
-  const canClose = offers("close", status.status === "reconciling");
-  const canRetry = offers("retry", status.status === "failed" && status.retry_available === true) && Boolean(status.current_run_id);
-  const pending = (status.pause_requested && status.status !== "paused") || status.cancel_requested;
+  const { canPause, canCancel, canResume, canRetry, canClose, pending } = taskControls(status, resumeAvailable);
 
-  function open(next: NonNullable<typeof choice>) {
+  function open(next: Action) {
     setMessage(null);
     if (next === "retry" && status.current_run_id) {
       const previous = retryIdentity.current;
@@ -39,11 +36,17 @@ export default function TaskRunActions({ status, resumeAvailable, onRefresh }: {
         retryIdentity.current = { version: status.version, runId: status.current_run_id, requestId: crypto.randomUUID() };
       }
     }
-    setChoice(next);
+    setDialog({ action: next, target: status });
   }
 
   async function confirm() {
-    if (!choice || submitting.current) return;
+    if (!dialog || !choice || submitting.current) return;
+    if (!sameControlTarget(dialog.target, status)) {
+      setDialog(null);
+      setMessage("任务状态已变化，请核对后重新操作。");
+      onRefresh();
+      return;
+    }
     submitting.current = true;
     setBusy(true);
     setMessage(null);
@@ -58,14 +61,13 @@ export default function TaskRunActions({ status, resumeAvailable, onRefresh }: {
       } else if (choice === "resume") await resumeResearchTask(status.id, status.version);
       else if (choice === "close") await closeResearchTask(status.id, status.version);
       else await controlResearchTask(status.id, choice, status.version);
-      setChoice(null);
-      setMessage(choice === "retry" ? "已提交继续执行，正在读取最新状态。"
-        : choice === "resume" ? "已提交继续执行，正在读取最新状态。"
+      setDialog(null);
+      setMessage(choice === "retry" || choice === "resume" ? "已提交继续执行，正在读取最新状态。"
         : choice === "pause" ? "已提交暂停请求，正在读取最新状态。"
         : choice === "close" ? "本次准备已结束，记录已保留。" : "已提交取消请求，正在读取最新状态。");
     } catch (cause) {
-      if (choice === "retry" && !(cause instanceof ApiError && cause.status >= 500)) retryIdentity.current = null;
-      setChoice(null);
+      if (choice === "retry" && cause instanceof ApiError && cause.status < 500) retryIdentity.current = null;
+      setDialog(null);
       setMessage(cause instanceof ApiError && cause.status === 409
         ? "任务状态已经变化，请先读取最新状态再操作。"
         : cause instanceof ApiError && [403, 404, 422].includes(cause.status)
@@ -87,15 +89,16 @@ export default function TaskRunActions({ status, resumeAvailable, onRefresh }: {
   const hasActions = canCancel || canPause || canResume || canRetry || canClose;
   return <>
     {hasActions ? <div className="flex flex-wrap items-center justify-end gap-2.5">
-      {canCancel ? <button type="button" disabled={busy || pending} onClick={() => open("cancel")} className={cn("h-9 cursor-pointer rounded-lg border-0 bg-transparent px-3 text-[13px] font-medium text-slate-500 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-45", FOCUS_RING)}>取消任务</button> : null}
-      {canPause ? <button type="button" disabled={busy || pending} onClick={() => open("pause")} className={cn(BTN_GHOST, "h-9 px-4 text-[13px] font-medium", FOCUS_RING)}>{pending ? "正在处理…" : "暂停"}</button> : null}
+      {canCancel ? <button type="button" disabled={busy} onClick={() => open("cancel")} className={cn("h-9 cursor-pointer rounded-lg border-0 bg-transparent px-3 text-[13px] font-medium text-slate-500 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-45", FOCUS_RING)}>取消任务</button> : null}
+      {canPause ? <button type="button" disabled={busy} onClick={() => open("pause")} className={cn(BTN_GHOST, "h-9 px-4 text-[13px] font-medium", FOCUS_RING)}>暂停</button> : null}
       {canResume ? <button type="button" disabled={busy} onClick={() => open("resume")} className={cn(BTN_PRIMARY, "h-9 px-5 text-[13px] font-medium", FOCUS_RING)}>继续执行</button> : null}
       {canRetry ? <button type="button" disabled={busy} onClick={() => open("retry")} className={cn(BTN_PRIMARY, "h-10 px-5 text-[13px] font-medium", FOCUS_RING)}><RotateCw className="size-3.5" />从中断处继续</button> : null}
       {canClose ? <button type="button" disabled={busy} onClick={() => open("close")} className={cn(BTN_GHOST, "h-9 px-4 text-[13px] font-medium", FOCUS_RING)}>结束这次准备</button> : null}
     </div> : null}
-    {status.status === "paused" && !resumeAvailable ? <p className="m-0 mt-2 text-right text-[12px] text-slate-500">暂未核对到可继续的方案，请重新读取。</p> : null}
+    {pending ? <p role="status" className="m-0 mt-2 text-right text-[12px] text-slate-500">{status.cancel_requested ? "正在取消任务…" : "正在暂停任务…"}</p> : null}
+    {status.status === "paused" && !canResume && !status.available_actions ? <p className="m-0 mt-2 text-right text-[12px] text-slate-500">暂未核对到可继续的方案，请重新读取。</p> : null}
     {message ? <p className="m-0 mt-3 text-[12px] text-slate-600" role="status">{message}</p> : null}
-    <ConfirmDialog open={choice !== null} title={copy.title} confirmLabel={copy.label} cancelLabel="再想想" danger={choice === "cancel" || choice === "close"} busy={busy} onConfirm={() => void confirm()} onClose={() => { if (!busy) setChoice(null); }}>
+    <ConfirmDialog open={dialog !== null} title={copy.title} confirmLabel={copy.label} cancelLabel="再想想" danger={choice === "cancel" || choice === "close"} busy={busy} onConfirm={() => void confirm()} onClose={() => { if (!busy) setDialog(null); }}>
       <p>{copy.body}</p>
     </ConfirmDialog>
   </>;

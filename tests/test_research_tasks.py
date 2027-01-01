@@ -21,6 +21,7 @@ from cr_core.research.tasks import (
     fail_expired_run,
     get_task,
     mark_run_finished,
+    renew_lease,
     request_cancel,
     request_pause,
     resume_task,
@@ -750,8 +751,12 @@ def test_legacy_resume_denies_non_owner_before_any_write(db):
             ]
 
     before = snapshot()
+    member = WorkspaceContext(db.a.w, db.b.u)
+    shared = get_task(db.app, member, task.task_id)
+    assert shared["status"] == "paused" and not shared["available_actions"]
+    assert not shared["requires_user_action"]
     with pytest.raises(ResearchTaskError, match="task_not_found"):
-        resume_task(db.app, WorkspaceContext(db.a.w, db.b.u), task.task_id)
+        resume_task(db.app, member, task.task_id)
     assert snapshot() == before
 
 
@@ -1664,3 +1669,76 @@ def test_expired_controlled_run_converges_without_celery_retry(db, control, expe
     assert lease.lease_owner is None and lease.lease_until is None
     assert lease.error_code == f"task_{expected}"
     assert len(final_events) == 1
+
+
+def test_renewal_never_shortens_live_lease_and_checks_generation(db):
+    from dataclasses import replace
+
+    task = create_task(db.app, db.a.context, "合成续租检查")
+    lease = claim_run(db.app, db.a.context, task.run_id, "owner", lease_seconds=480)
+
+    def deadline():
+        with db.owner.connect() as connection:
+            return connection.scalar(
+                text("SELECT lease_until FROM research_runs WHERE id=:run"), {"run": task.run_id}
+            )
+
+    before = deadline()
+    renew_lease(db.app, db.a.context, lease)
+    assert deadline() == before
+    with pytest.raises(FencedRunError):
+        renew_lease(db.app, db.a.context, replace(lease, generation=lease.generation + 1))
+    for invalid in (0, -1, True):
+        with pytest.raises(ResearchTaskError, match="invalid_lease_seconds"):
+            renew_lease(db.app, db.a.context, lease, lease_seconds=invalid)
+    assert deadline() == before
+
+
+@pytest.mark.parametrize("operation", ["renew", "finish", "report"])
+def test_lock_wait_cannot_revive_expired_lease_or_commit_results(db, operation):
+    from cr_core.research.report import ReportDraft, persist_report
+
+    task = create_task(db.app, db.a.context, "合成续租锁等待")
+    lease = claim_run(db.app, db.a.context, task.run_id, "blocked", lease_seconds=1)
+    attempted = threading.Event()
+
+    def write_result():
+        if operation == "renew":
+            return renew_lease(db.app, db.a.context, lease)
+        if operation == "finish":
+            return mark_run_finished(db.app, db.a.context, lease, "failed", "worker_lost")
+        body = {
+            "schema_version": "research-report-v1",
+            "adapter": "synthetic-test",
+            "goal": lease.goal,
+            "claims": [],
+            "unknowns": ["合成测试"],
+        }
+        return persist_report(
+            db.app, db.a.context, lease, ReportDraft(body=body, claims=()), outcome="partial"
+        )
+
+    def started(conn, cursor, statement, parameters, context, many):
+        if "UPDATE research_runs" in statement or "FOR UPDATE OF t,r" in statement:
+            attempted.set()
+
+    event.listen(db.app, "before_cursor_execute", started)
+    try:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            with db.owner.begin() as connection:
+                remaining = connection.scalar(
+                    text(
+                        "SELECT extract(epoch FROM lease_until-clock_timestamp()) FROM research_runs WHERE id=:id FOR UPDATE"
+                    ),
+                    {"id": task.run_id},
+                )
+                future = pool.submit(write_result)
+                assert attempted.wait(timeout=2)
+                assert not future.done()
+                time.sleep(max(0, float(remaining)) + 0.1)
+            with pytest.raises(FencedRunError):
+                future.result(timeout=5)
+    finally:
+        event.remove(db.app, "before_cursor_execute", started)
+    newer = claim_run(db.app, db.a.context, task.run_id, "replacement")
+    assert newer.fencing_token > lease.fencing_token

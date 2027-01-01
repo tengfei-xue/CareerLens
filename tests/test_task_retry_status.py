@@ -89,7 +89,10 @@ def test_get_task_retry_status_uses_private_snapshot_projection(monkeypatch):
     assert "retry_input_snapshot" not in result
     assert "input_snapshot" not in result
     assert len(statements) == 1
-    assert "r.input_snapshot AS retry_input_snapshot" in statements[0]
+    assert (
+        "CASE WHEN t.status IN ('paused','failed') THEN r.input_snapshot END AS retry_input_snapshot"
+        in statements[0]
+    )
 
     invalid_budget = deepcopy(confirmed)
     invalid_budget["plan"]["content"]["budget"]["timeout_seconds"] = True

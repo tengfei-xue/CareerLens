@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { backgroundIsStale, elapsedLabel, milestones, taskExplanation, taskView } from "./task-run-view.ts";
+import { backgroundIsStale, elapsedLabel, milestones, sameControlTarget, taskExplanation, taskControls, taskView } from "./task-run-view.ts";
 import type { ResearchStatus } from "./research-api.ts";
 
 function status(value: string): ResearchStatus {
@@ -65,4 +65,26 @@ test("confirmed preparation shows questions only while the current run needs ans
   assert.equal(taskView(status("running"), plan), "running");
   assert.equal(taskView(status("waiting_user"), taskPlan("old", "task", "confirmed")), "running");
   assert.equal(taskView(status("waiting_user"), taskPlan("run", "old", "confirmed")), "running");
+});
+
+test("任务控制按服务端能力执行，旧客户端数据回退到已确认的当前方案", () => {
+  const paused = status("paused");
+  assert.equal(taskControls({ ...paused, available_actions: ["cancel"] }, true).canResume, false);
+  assert.equal(taskControls({ ...paused, available_actions: ["resume", "cancel"] }, false).canResume, true);
+  assert.equal(taskControls(paused, false).canResume, false);
+  const pausing = taskControls({ ...status("running"), pause_requested: true }, false);
+  assert.ok(!pausing.canPause && pausing.canCancel && pausing.pending);
+  const stopping = taskControls({ ...status("running"), cancel_requested: true }, false);
+  assert.ok(!stopping.canPause && !stopping.canCancel && stopping.pending);
+});
+
+test("确认框仅能操作打开时的任务、运行和版本", () => {
+  const current = status("running");
+  assert.ok(sameControlTarget(current, { ...current }));
+  for (const change of [{ id: "other" }, { current_run_id: "next" }, { version: 78 }]) {
+    assert.ok(!sameControlTarget(current, { ...current, ...change }));
+  }
+  const failed = { ...status("failed"), retry_available: true };
+  assert.ok(taskControls(failed, false).canRetry);
+  assert.ok(!taskControls({ ...failed, available_actions: [] }, false).canRetry);
 });

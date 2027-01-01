@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ApiError, closeResearchTask, controlResearchTask, resumeResearchTask, type ResearchStatus } from "../../lib/research-api";
+import { taskControls } from "../../lib/task-run-view";
 import { Button } from "../ui/shadcn";
 
 export default function TaskControls({ status, onRefresh, resumeAvailable = false, unavailable = false }: { status: ResearchStatus; onRefresh: () => void; resumeAvailable?: boolean; unavailable?: boolean }) {
@@ -13,12 +14,8 @@ export default function TaskControls({ status, onRefresh, resumeAvailable = fals
   const [busy, setBusy] = useState(false);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => { if (choice) dialog.current?.showModal(); }, [choice]);
-  const pending = (status.pause_requested && status.status !== "paused") || status.cancel_requested;
-  const blocked = unavailable || busy || attempt?.version === status.version || pending;
-  const canPause = ["queued", "running"].includes(status.status);
-  const canCancel = ["queued", "running", "paused"].includes(status.status);
-  const canResume = resumeAvailable && status.status === "paused";
-  const canClose = status.status === "reconciling";
+  const { canPause, canCancel, canResume, canClose, pending } = taskControls(status, resumeAvailable);
+  const blocked = unavailable || busy || attempt?.version === status.version;
 
   function close() { dialog.current?.close(); setChoice(null); }
   async function confirm() {
@@ -50,7 +47,7 @@ export default function TaskControls({ status, onRefresh, resumeAvailable = fals
     onRefresh();
   }
 
-  if (!canPause && !canCancel && !canResume && !canClose && !attempt) return null;
+  if (!canPause && !canCancel && !canResume && !canClose && !pending && !attempt) return null;
   return <section className="my-4" aria-label="任务操作">
     <div className="flex flex-wrap items-center gap-3">
       {canResume ? <Button variant="default" size="sm" type="button" disabled={blocked} onClick={() => setChoice({ action: "resume", version: status.version })}>继续执行</Button> : null}

@@ -216,7 +216,7 @@ def persist_report(
             text("""
             SELECT 1 FROM research_runs WHERE workspace_id=:workspace AND id=:run
               AND task_id=:task AND status='running' AND lease_owner=:owner
-              AND fencing_token=:token AND lease_until>now() FOR UPDATE
+              AND generation=:generation AND fencing_token=:token AND lease_until>clock_timestamp()
             """),
             {
                 "workspace": identity.workspace_id,
@@ -224,6 +224,7 @@ def persist_report(
                 "task": lease.task_id,
                 "owner": lease.owner,
                 "token": lease.fencing_token,
+                "generation": lease.generation,
             },
         ).scalar_one_or_none()
         if valid is None:
@@ -300,7 +301,7 @@ def _publish_terminal(
         UPDATE research_runs SET status=:status,lease_owner=NULL,lease_until=NULL,
             finished_at=now(),error_code=NULL
         WHERE workspace_id=:workspace AND id=:run AND task_id=:task AND status='running'
-          AND lease_owner=:owner AND fencing_token=:token AND lease_until>now()
+          AND lease_owner=:owner AND fencing_token=:token AND lease_until>clock_timestamp()
         """),
         {
             "workspace": identity.workspace_id,

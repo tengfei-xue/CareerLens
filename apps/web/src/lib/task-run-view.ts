@@ -22,6 +22,24 @@ export function taskView(status: ResearchStatus | null, plan: ProfilePlan | Mode
   return "running";
 }
 
+export function taskControls(status: ResearchStatus, hasConfirmedPlan: boolean) {
+  const active = status.status === "queued" || status.status === "running";
+  const allows = (action: string) => status.available_actions?.includes(action) ?? true;
+  return {
+    canPause: active && !status.cancel_requested && !status.pause_requested && allows("pause"),
+    canCancel: (active || status.status === "paused") && !status.cancel_requested && allows("cancel"),
+    canResume: status.status === "paused" && !status.cancel_requested && (status.available_actions?.includes("resume") ?? hasConfirmedPlan),
+    canRetry: status.status === "failed" && Boolean(status.current_run_id) &&
+      (status.available_actions?.includes("retry") ?? status.retry_available === true),
+    canClose: status.status === "reconciling" && allows("close"),
+    pending: active && (status.pause_requested || status.cancel_requested),
+  };
+}
+
+export function sameControlTarget(previous: ResearchStatus, current: ResearchStatus) {
+  return previous.id === current.id && previous.current_run_id === current.current_run_id && previous.version === current.version;
+}
+
 export function backgroundIsStale(
   draft: PreparationPlanReceipt | null,
   context: RolePreparationContext | null,

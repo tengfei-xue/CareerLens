@@ -51,7 +51,7 @@ def _task(session, identity, task_id, *, lock=False):
             """SELECT t.owner_id,t.status,t.version,t.current_run_id,t.cancel_requested,
             t.pause_requested,t.model_ledger_required AS task_model,r.model_ledger_required AS run_model,
             r.status AS run_status,r.input_snapshot,r.graph_version,r.generation,
-            r.lease_owner,r.fencing_token,r.lease_until>now() AS live_lease
+            r.lease_owner,r.fencing_token,r.lease_until>clock_timestamp() AS live_lease
             FROM research_tasks t JOIN research_runs r
               ON r.workspace_id=t.workspace_id AND r.id=t.current_run_id AND r.task_id=t.id
             WHERE t.workspace_id=:w AND t.id=:t"""
@@ -241,11 +241,14 @@ def wait_for_preparation_answers(engine, identity, lease):
             VALUES(:w,:a,:t,:r,:digest,CAST(:questions AS jsonb))"""),
             params,
         )
-        session.execute(
+        released = session.execute(
             text("""UPDATE research_runs SET status='waiting_user',lease_owner=NULL,
-            lease_until=NULL,finished_at=now(),error_code=NULL WHERE workspace_id=:w AND id=:r"""),
+            lease_until=NULL,finished_at=now(),error_code=NULL WHERE workspace_id=:w AND id=:r
+            AND lease_until>clock_timestamp()"""),
             params,
         )
+        if released.rowcount != 1:
+            raise FencedRunError()
         session.execute(
             text("""UPDATE research_tasks SET status='waiting_user',version=version+1,
             updated_at=now() WHERE workspace_id=:w AND id=:t"""),

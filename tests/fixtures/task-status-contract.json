@@ -17,10 +17,37 @@
   },
   {
     "status": "running",
+    "can_control": false,
+    "retry_available": false,
+    "is_terminal": false,
+    "requires_user_action": false,
+    "available_actions": [],
+    "poll_after_ms": 2500
+  },
+  {
+    "status": "running",
     "retry_available": false,
     "is_terminal": false,
     "requires_user_action": false,
     "available_actions": ["pause", "cancel"],
+    "poll_after_ms": 2500
+  },
+  {
+    "status": "running",
+    "pause_requested": true,
+    "retry_available": false,
+    "is_terminal": false,
+    "requires_user_action": false,
+    "available_actions": ["cancel"],
+    "poll_after_ms": 2500
+  },
+  {
+    "status": "running",
+    "cancel_requested": true,
+    "retry_available": false,
+    "is_terminal": false,
+    "requires_user_action": false,
+    "available_actions": [],
     "poll_after_ms": 2500
   },
   {

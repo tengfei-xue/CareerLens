@@ -15,6 +15,9 @@ def test_task_status_contract_matches_shared_fixture():
             case["status"],
             retry_available=case["retry_available"],
             resume_available=case.get("resume_available", True),
+            can_control=case.get("can_control", True),
+            cancel_requested=case.get("cancel_requested", False),
+            pause_requested=case.get("pause_requested", False),
         )
         expected = {
             key: case[key]

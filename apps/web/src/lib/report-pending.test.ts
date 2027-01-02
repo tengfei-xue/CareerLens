@@ -9,7 +9,8 @@ const status = (value: string) => ({
 }) as never;
 
 test("pending report copy distinguishes recoverable and terminal states", () => {
-  assert.equal(pendingReportMessage(status("retry_wait")).title, "正在等待自动重试");
+  assert.equal(pendingReportMessage(status("retry_wait")).title, "报告等待恢复发布");
+  assert.doesNotMatch(pendingReportMessage(status("retry_wait")).detail, /自动重试|再次生成/);
   assert.equal(pendingReportMessage(status("reconciling")).title, "正在核对模型结果");
   assert.equal(pendingReportMessage(status("failed")).title, "这次准备失败了");
   assert.equal(pendingReportMessage(status("cancelled")).title, "这次准备已取消");

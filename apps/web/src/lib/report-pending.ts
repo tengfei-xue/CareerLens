@@ -13,7 +13,7 @@ export function pendingReportMessage(status: ResearchStatus | null): PendingRepo
     return { title: "这项准备还在等你处理", detail: "补充经历或确认方案后才会继续准备，报告会在完成时生成。", actionHref: "/plan", actionLabel: "去处理方案" };
   }
   if (status.status === "retry_wait") {
-    return { title: "正在等待自动重试", detail: "系统会在退避时间结束后继续执行，不需要重复提交。你可以查看恢复详情。", actionHref: "/recovery", actionLabel: "查看恢复详情" };
+    return { title: "报告等待恢复发布", detail: "分析结果已保存。请核对恢复条件，确认后系统会重新检查引用并发布报告，不会重复调用模型。", actionHref: "/recovery", actionLabel: "查看恢复详情" };
   }
   if (status.status === "reconciling") {
     return { title: "正在核对模型结果", detail: "请求可能已经到达模型服务，系统正在核对账本和结果，不会重复调用。", actionHref: "/recovery", actionLabel: "查看核对详情" };

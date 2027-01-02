@@ -168,10 +168,35 @@ def test_erasure_removes_cancelled_model_consent_budget_and_account(db):
 
 
 def test_unreconciled_model_usage_preserves_report_and_all_data(db):
+    from cr_core.personal_authorizations import list_model_usage
+
     run, prepared, _ = succeeded_unpublished_run(db)
     invoke_publish(db, run, prepared.operation_id)
     before = preview_personal_deletion(db.app, db.a.context)["counts"]
     assert before["unresolved_model_usage"] == 1 and before["reports"] == 1
+    usage = list_model_usage(db.app, db.a.context, limit=1, offset=0)
+    assert usage["summary"]["pending"] == usage["summary"]["requests"] == 1
+    item = usage["items"][0]
+    assert item["operation_id"] == prepared.operation_id
+    assert item["cost_status"] == "REPORTED" and item["invoice_cost_micro"] is None
+    assert item["held_cost_micro"] == usage["summary"]["held_micro"]
+    assert set(item) == {
+        "task_id",
+        "run_id",
+        "operation_id",
+        "provider",
+        "model",
+        "created_at",
+        "cost_status",
+        "held_cost_micro",
+        "reported_estimate_micro",
+        "invoice_cost_micro",
+        "reported_input_tokens",
+        "reported_output_tokens",
+    }
+    assert not list_model_usage(db.app, db.a.context, limit=1, offset=1)["items"]
+    for other in (db.b.context, new_identity(db)):
+        assert list_model_usage(db.app, other, limit=5, offset=0)["summary"]["requests"] == 0
     with pytest.raises(PersonalDeletionError, match="model_usage_requires_reconciliation"):
         erase_personal_data(db.app, db.a.context, uuid4())
     assert preview_personal_deletion(db.app, db.a.context)["counts"] == before

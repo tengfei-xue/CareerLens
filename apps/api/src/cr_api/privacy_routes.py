@@ -10,6 +10,7 @@ from uuid import UUID
 from cr_core.personal_authorizations import (
     AuthorizationError,
     list_model_authorizations,
+    list_model_usage,
     withdraw_model_authorization,
 )
 from cr_core.personal_deletion import (
@@ -81,6 +82,16 @@ def create_privacy_router(
             return await run_in_threadpool(
                 erase_personal_data, engine, identity, payload.request_id
             )
+
+    @router.get("/v1/privacy/model-usage")
+    async def read_model_usage(
+        request: Request,
+        limit: Annotated[int, Query(ge=1, le=50)] = 20,
+        offset: Annotated[int, Query(ge=0)] = 0,
+    ):
+        return await run_in_threadpool(
+            list_model_usage, engine, identity_for(request), limit=limit, offset=offset
+        )
 
     @router.get("/v1/privacy/model-authorizations")
     async def read_model_authorizations(

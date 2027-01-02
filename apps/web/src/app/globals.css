@@ -267,9 +267,28 @@
   }
 }
 
+.report-print { display: none; }
+
 @media print {
   body {
     background: #fff;
   }
+  body:has(> .report-print) > :not(.report-print) { display: none !important; }
+  body:has(> .report-print) { overflow: visible !important; height: auto; }
+  .report-print {
+    display: block;
+    color: #111827;
+    font-size: 10.5pt;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+  .report-print :is(h1, h2, h3) { break-after: avoid; font-weight: 650; margin: 1em 0 .45em; }
+  .report-print h1 { font-size: 20pt; margin-top: 0; }
+  .report-print h2 { font-size: 15pt; border-bottom: 1px solid #cbd5e1; }
+  .report-print h3 { font-size: 12pt; }
+  .report-print :is(p, ul, blockquote) { margin: .45em 0; orphans: 2; widows: 2; }
+  .report-print ul { list-style: disc; padding-left: 1.4em; }
+  .report-print blockquote { padding-left: 1em; border-left: 2px solid #94a3b8; }
+  .report-print a[href]::after { content: " (" attr(href) ")"; }
 }
 

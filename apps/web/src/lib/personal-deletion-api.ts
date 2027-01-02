@@ -40,6 +40,20 @@ export type PersonalDeletionReceipt = {
   completed_at: string;
 };
 
+export function deletionObstacles(counts: PersonalDeletionPreview["counts"], scope: "history" | "account"): string[] {
+  const messages: string[] = [];
+  if (counts.active_tasks) messages.push(`${counts.active_tasks} 个任务尚未结束，请先完成或取消任务。`);
+  if (counts.active_model_requests) messages.push(`${counts.active_model_requests} 次模型请求处理中。`);
+  if (counts.unresolved_model_usage) messages.push(`${counts.unresolved_model_usage} 笔模型用量待核对，请从用量明细下载凭据交给管理员。`);
+  const pending = counts.live_run_leases + counts.live_outbox_claims;
+  if (pending) messages.push(`${pending} 项任务执行或投递尚未释放，请稍后重试。`);
+  if (scope === "account") {
+    if (counts.active_job_discovery_runs) messages.push(`${counts.active_job_discovery_runs} 个岗位搜索仍在进行。`);
+    if (counts.linked_source_versions) messages.push(`请联系管理员确认 ${counts.linked_source_versions} 个关联来源的归属。`);
+  }
+  return messages;
+}
+
 export class PersonalDeletionApiError extends Error {
   readonly status: number;
   readonly code: string;

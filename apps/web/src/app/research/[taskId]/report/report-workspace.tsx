@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
+import Markdown from "react-markdown";
 import ExperienceFollowups from "../../../../components/research/experience-followups";
-import { flushSync } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import Link from "../../../../components/research/task-history-link";
-import ReportView, { downloadReportMarkdown, evidenceForClaim } from "../../../../lib/report-view";
+import ReportView, { downloadReportMarkdown, evidenceForClaim, exportReportMarkdown } from "../../../../lib/report-view";
 import type { ResearchReport } from "../../../../lib/research-api";
 import { fetchResearchReport, fetchResearchStatus } from "../../../../lib/research-api";
 import type { ResearchStatus } from "../../../../lib/research-api";
@@ -46,7 +47,18 @@ function pendingMessage(status: ResearchStatus | null): { title: string; detail:
   return { title: "报告还没有生成", detail: "准备还在进行中，完成后报告会出现在这里。", actionHref: "", actionLabel: "查看进度" };
 }
 
+const PrintableReport = memo(function PrintableReport({ report }: { report: ResearchReport }) {
+  return createPortal(
+    <article className="report-print"><Markdown skipHtml>{exportReportMarkdown(report)}</Markdown></article>,
+    document.body,
+  );
+});
+
 export default function ReportWorkspace({ taskId }: { taskId: string }) {
+  return <TaskReport key={taskId} taskId={taskId} />;
+}
+
+function TaskReport({ taskId }: { taskId: string }) {
   const validId = normalizeTaskId(taskId);
   const [report, setReport] = useState<ResearchReport | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -67,20 +79,7 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
     }
   }
 
-  const load = useCallback(async (id: string) => {
-    setBusy(true);
-    setError(null);
-    try {
-      setReport(await fetchResearchReport(id));
-      setTaskStatus(null);
-    } catch (reason) {
-      setError(failureMessage(reason));
-      setReport(null);
-      try { setTaskStatus(await fetchResearchStatus(id)); } catch { setTaskStatus(null); }
-    } finally {
-      setBusy(false);
-    }
-  }, []);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     if (!validId) {
@@ -88,8 +87,22 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
       setError("链接里的任务编号不完整。请从面试准备列表重新打开这项任务。");
       return;
     }
-    void load(validId);
-  }, [load, validId]);
+    const controller = new AbortController();
+    const { signal } = controller;
+    setBusy(true);
+    setError(null);
+    setTaskStatus(null);
+    void fetchResearchReport(validId, signal).then((value) => {
+      if (!signal.aborted) setReport(value);
+    }).catch(async (reason) => {
+      if (signal.aborted) return;
+      const status = await fetchResearchStatus(validId, signal).catch(() => null);
+      if (signal.aborted) return;
+      setTaskStatus(status);
+      setError(failureMessage(reason));
+    }).finally(() => { if (!signal.aborted) setBusy(false); });
+    return () => controller.abort();
+  }, [retry, validId]);
 
   if (!validId) {
     return (
@@ -120,7 +133,7 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
             <p className="m-0 mt-2 text-13 leading-[1.7] text-ink-secondary">{pending.detail}</p>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
               <Button asChild><Link href={`/research/${validId}${pending.actionHref}`}>{pending.actionLabel}</Link></Button>
-              <Button variant="secondary" type="button" onClick={() => void load(validId)}>重新读取</Button>
+              <Button variant="secondary" type="button" onClick={() => setRetry((n) => n + 1)}>重新读取</Button>
             </div>
           </section>
         );
@@ -129,7 +142,7 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
         <ErrorNotice
           title="报告暂时无法读取"
           actions={<>
-            <Button variant="secondary" size="sm" type="button" onClick={() => void load(validId)}>重新读取</Button>
+            <Button variant="secondary" size="sm" type="button" onClick={() => setRetry((n) => n + 1)}>重新读取</Button>
             <Button variant="quiet" size="sm" asChild><Link href={`/research/${validId}`}>返回进度</Link></Button>
           </>}
         >
@@ -167,6 +180,7 @@ export default function ReportWorkspace({ taskId }: { taskId: string }) {
         />
       ) : null}
       {report && !busy && validId ? <ExperienceFollowups key={validId} taskId={validId} report={report} /> : null}
+      {report && !busy ? <PrintableReport report={report} /> : null}
 
       <ConfirmDialog
         open={exportFormat !== null && Boolean(report) && !busy}

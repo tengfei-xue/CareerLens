@@ -12,6 +12,9 @@ import { endAccountSession } from "../../lib/account-session";
 import { resetWorkspaceAccess } from "../../lib/workspace-access";
 import { personalExportErrorMessage, requestPersonalExport, savePersonalExport } from "../../lib/privacy-api";
 import { clearLocalData } from "../../lib/privacy-storage";
+import { deletionObstacles, personalDeletionErrorMessage, requestDeletionPreview } from "../../lib/personal-deletion-api";
+import ModelUsagePanel from "./model-usage-panel";
+import PrivacyAuthorizationList from "./privacy-authorization-list";
 import {
   DEFAULT_CONTEXT_PRIVACY,
   fetchPreferences,
@@ -180,6 +183,12 @@ export default function AccountSettingsPanel() {
   const [deleting, setDeleting] = useState(false);
   const [dangerNotice, setDangerNotice] = useState<string | null>(null);
   const [dangerError, setDangerError] = useState<string | null>(null);
+  const [usageOpen, setUsageOpen] = useState(false);
+  const [authorizationsOpen, setAuthorizationsOpen] = useState(false);
+  const [usageBlocked, setUsageBlocked] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const previewRequest = useRef<AbortController | null>(null);
+  const usageSection = useRef<HTMLDetailsElement>(null);
 
   const [preference, setPreference] = useState<Preferences | null>(null);
   const [preferenceLoading, setPreferenceLoading] = useState(true);
@@ -224,7 +233,7 @@ export default function AccountSettingsPanel() {
   useEffect(() => {
     void loadAccount();
     void loadPreference();
-    return () => { exportRequest.current?.abort(); };
+    return () => { exportRequest.current?.abort(); previewRequest.current?.abort(); };
   }, [loadAccount, loadPreference]);
 
   /* 换头像时先让新图就位再释放旧图，避免中间出现一张已失效的图片地址。 */
@@ -345,17 +354,45 @@ export default function AccountSettingsPanel() {
     }
   }
 
+  async function confirmDeletion(scope: "history" | "account") {
+    if (clearing || deleting || previewRequest.current) return false;
+    const controller = new AbortController();
+    previewRequest.current = controller;
+    setChecking(true); setDangerError(null); setDangerNotice(null); setUsageBlocked(false);
+    try {
+      const { counts } = await requestDeletionPreview(controller.signal);
+      if (controller.signal.aborted) return false;
+      const obstacles = deletionObstacles(counts, scope);
+      if (obstacles.length) {
+        setUsageBlocked(counts.unresolved_model_usage > 0);
+        setDangerError(obstacles.join(" "));
+        return false;
+      }
+      const impact = `当前工作区有 ${counts.tasks} 个准备任务、${counts.reports} 份报告、${counts.preparation_drafts} 份草案和 ${counts.preparation_schedules} 份日程。`;
+      return await confirm({
+        title: scope === "history" ? "清空历史记录与报告？" : "确定注销账户？",
+        description: impact + (scope === "history"
+          ? "以上历史记录会被永久清空，个人背景与目标岗位保留。"
+          : "注销将永久删除账户及所有活跃工作区中的个人数据，包括已保存的 API 密钥。此操作无法恢复。"),
+        confirmLabel: scope === "history" ? "确认清空" : "确认注销",
+        danger: true,
+      });
+    } catch (cause) {
+      if (!controller.signal.aborted) setDangerError(personalDeletionErrorMessage(cause));
+      return false;
+    } finally {
+      previewRequest.current = null;
+      if (!controller.signal.aborted) setChecking(false);
+    }
+  }
+
   async function clearHistory() {
-    if (clearing || deleting) return;
-    if (!(await confirm({
-      title: "清空历史记录与报告？",
-      description: "已生成的报告、准备记录和每日安排会被清空，个人背景与目标岗位会保留。此操作不可恢复。",
-      confirmLabel: "确认清空",
-      danger: true,
-    }))) return;
+    if (!(await confirmDeletion("history"))) return;
     setClearing(true); setDangerError(null); setDangerNotice(null);
     try {
       const result = await clearResearchHistory();
+      setUsageOpen(false);
+      setAuthorizationsOpen(false);
       /* 服务端记录已删除，本浏览器里指向这些任务的访问记录也要一起清掉，否则列表会留死链。 */
       const localCleared = clearLocalData("tasks");
       setDangerNotice(
@@ -368,13 +405,7 @@ export default function AccountSettingsPanel() {
   }
 
   async function removeAccount() {
-    if (deleting || clearing) return;
-    if (!(await confirm({
-      title: "确定注销账户？",
-      description: "账户及全部数据（含已保存的 API 密钥）将被永久删除，无法恢复。",
-      confirmLabel: "确认注销",
-      danger: true,
-    }))) return;
+    if (!(await confirmDeletion("account"))) return;
     setDeleting(true); setDangerError(null); setDangerNotice(null);
     try {
       await deleteAccount();
@@ -564,6 +595,14 @@ export default function AccountSettingsPanel() {
               {exporting ? "正在生成…" : exportFailed ? "重试导出" : "导出"}
             </button>
           </div>
+          <details open={authorizationsOpen} onToggle={(e) => setAuthorizationsOpen(e.currentTarget.open)} className={cn("mt-4 border-t pt-4", HAIRLINE)}>
+            <summary className="cursor-pointer text-[13.5px] font-medium text-slate-900">模型授权记录</summary>
+            {authorizationsOpen ? <PrivacyAuthorizationList /> : null}
+          </details>
+          <details ref={usageSection} open={usageOpen} onToggle={(e) => setUsageOpen(e.currentTarget.open)} className={cn("mt-4 border-t pt-4", HAIRLINE)}>
+            <summary className="cursor-pointer text-[13.5px] font-medium text-slate-900">模型用量与核对凭据</summary>
+            {usageOpen ? <ModelUsagePanel /> : null}
+          </details>
           {exportNotice ? (
             <p className={cn("m-0 pt-4 text-[12.5px] leading-[1.6]", exportFailed ? "text-rose-600" : "text-slate-600")} role={exportFailed ? "alert" : "status"}>
               {exportNotice}
@@ -576,18 +615,23 @@ export default function AccountSettingsPanel() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0">
             <div className="text-[13.5px] font-medium text-slate-900">危险操作</div>
-            <div className={cn(HINT, "mt-0.5")}>清空会删除报告、准备记录与每日安排；注销会永久删除账户与全部数据。</div>
+            <div className={cn(HINT, "mt-0.5")}>清空会删除报告、准备记录与每日安排。注销会永久删除账户和个人数据。</div>
           </div>
           <div className="flex shrink-0 items-center gap-1 text-[13px]">
-            <button type="button" onClick={() => void clearHistory()} disabled={clearing || deleting} className={DANGER_LINK}>
+            <button type="button" onClick={() => void clearHistory()} disabled={checking || clearing || deleting} className={DANGER_LINK}>
               {clearing ? "正在清空…" : "清空历史记录与报告"}
             </button>
-            <button type="button" onClick={() => void removeAccount()} disabled={deleting || clearing} className={DANGER_LINK}>
+            <button type="button" onClick={() => void removeAccount()} disabled={checking || deleting || clearing} className={DANGER_LINK}>
               {deleting ? "正在注销…" : "注销账户"}
             </button>
           </div>
         </div>
+        {checking ? <p className={HINT} role="status">正在核对清理范围…</p> : null}
         {dangerError ? <p className="m-0 mt-3 text-[12.5px] leading-[1.6] text-rose-600" role="alert">{dangerError}</p> : null}
+        {usageBlocked ? <button type="button" className="mt-2 cursor-pointer text-[13px] text-blue-700" onClick={() => {
+          setUsageOpen(true);
+          usageSection.current?.scrollIntoView({ block: "start" });
+        }}>查看模型用量</button> : null}
         {dangerNotice ? <p className="m-0 mt-3 text-[12.5px] leading-[1.6] text-emerald-700" role="status">{dangerNotice}</p> : null}
       </section>
 

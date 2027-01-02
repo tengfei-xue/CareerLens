@@ -142,7 +142,15 @@ def _dispatch(db, broker, identity, task_id, services):
             interval=1,
         )
         state = get_task(db.app, identity, task_id)
-        assert state["status"] == "succeeded", (state["status"], state.get("error_code"))
+        if state["status"] != "succeeded":
+            with db.owner.connect() as conn:
+                detail = conn.execute(
+                    text("""SELECT payload->>'failure_stage',payload->>'failure_value'
+                        FROM research_task_events WHERE task_id=:task AND payload ? 'failure_stage'
+                        ORDER BY seq DESC LIMIT 1"""),
+                    {"task": task_id},
+                ).first()
+            pytest.fail(f"worker: {state['status']} {state.get('error_code')} {detail}")
         wait_until(lambda: "succeeded in" in read_log(cwd), "worker acknowledgement", timeout=20)
     finally:
         stop_worker(worker, kill=False)

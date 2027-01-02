@@ -276,8 +276,36 @@ export function exportReportMarkdown(report: ResearchReport): string {
   const excerptsOnly = report.body_json.adapter === "deterministic-copy-v1";
   const preparation = report.body_json.preparation;
   const sections = [preparation ? "# 面试报告" : excerptsOnly ? "# 资料摘录整理" : "# 面试报告", "", "## 本次准备目标", "", markdownInline(report.body_json.goal), ""];
+  const role = [report.task?.role_title, report.task?.role_company].filter(Boolean).join(" · ");
+  if (role) sections.push(markdownInline(role), "");
+  if (report.task?.status === "partial") sections.push("部分报告，以下仅包含已生成内容。", "");
+  const overview = preparation?.overview ?? report.overview;
+  if (overview) {
+    sections.push("## 总评", "", markdownInline(overview.verdict), "", markdownInline(overview.summary), "",
+      ...overview.strengths.map((line) => `- 优势 · ${markdownInline(line)}`),
+      ...overview.risks.map((line) => `- 风险 · ${markdownInline(line)}`), "");
+  }
   if (excerptsOnly && !preparation) sections.push("本文件仅整理相关资料原文，不是岗位能力诊断、个性化提升建议或完整面试清单，也不代表用户已经掌握。", "");
   if (preparation) {
+    if (preparation.focus_points?.length) {
+      sections.push("## 重点考点与追问", "");
+      for (const point of preparation.focus_points) {
+        sections.push(`### ${markdownInline(point.category)} · ${markdownInline(point.short_title)}`, "",
+          `对应岗位要求 ${point.requirement_lines.join("、")}`, "",
+          ...point.related_background.map((entry) => `- 关联经历 · ${markdownInline(entry.title)}`),
+          ...point.action_steps.map((step) => `- ${markdownInline(step)}`), "");
+        for (const followUp of point.follow_ups) {
+          sections.push(`**追问 · ${markdownInline(followUp.question)}**`, "",
+            ...followUp.answer_outline.map((line) => `- ${markdownInline(line)}`), "",
+            `评价标准 · ${markdownInline(followUp.rubric)}`, "");
+        }
+        if (point.citation_ids.length) sections.push(`引用片段 · ${point.citation_ids.map(markdownInline).join("、")}`, "");
+      }
+    }
+    if (preparation.suggested_actions?.length) {
+      sections.push("## 建议行动", "", ...preparation.suggested_actions.map((action) =>
+        `- ${markdownInline(action.title)}（${action.estimated_minutes} 分钟）`), "");
+    }
     if (!preparation.sections[0].items.some((item) => item.citation_ids.length > 0)) {
       sections.push("这次没有资料覆盖岗位要求，所以没有生成引用；这不代表你不会。可以在资料库补充资料后，用相同岗位重新准备。", "");
     }
@@ -286,6 +314,7 @@ export function exportReportMarkdown(report: ResearchReport): string {
       sections.push(`## ${preparationOutputLabels[section.kind]}`, "");
       for (const item of section.items) {
         sections.push(`### ${item.requirement_line}. ${markdownInline(item.requirement)}`, "",
+          ...(item.answer_outline ?? []).map((line) => `- 回答思路 · ${markdownInline(line)}`), "",
           item.background_status === "related_background"
             ? `关联经历：${item.related_background.map((entry) => markdownInline(entry.title)).join("、")}`
             : preparationBackgroundText(item), "",
@@ -314,6 +343,7 @@ export function exportReportMarkdown(report: ResearchReport): string {
     const citations = citedBy(claim, report.citations);
     for (const [citationIndex, citation] of citations.entries()) {
       sections.push(`**证据 ${citationIndex + 1}**`, "",
+        `- 引用片段：${markdownInline(citation.chunk_id)}`,
         `- 来源 ID：${markdownInline(citation.source_id)}`,
         `- 来源版本：${markdownInline(citation.source_version_id)}`);
       for (const entry of locatorEntries(citation.locator_json)) {

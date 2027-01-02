@@ -9,6 +9,49 @@ class AuthorizationError(ValueError):
     pass
 
 
+_USAGE_SCOPE = """
+    FROM usage_ledger u
+    JOIN tool_operations o ON (o.workspace_id,o.id)=(u.workspace_id,u.operation_id)
+    JOIN research_tasks t ON (t.workspace_id,t.id)=(o.workspace_id,o.task_id)
+    WHERE t.workspace_id=:workspace AND t.owner_id=:actor
+"""
+
+
+def list_model_usage(
+    engine: Engine, identity: WorkspaceContext, *, limit: int, offset: int
+) -> dict:
+    """Expose billing references and charges only, including previous runs of owned tasks."""
+    params = {"workspace": identity.workspace_id, "actor": identity.actor_id}
+    with workspace_session(
+        engine.execution_options(isolation_level="REPEATABLE READ"), identity, read_only=True
+    ) as session:
+        totals = (
+            session.execute(
+                text(f"""SELECT count(*) AS requests,
+                   count(*) FILTER (WHERE u.cost_status <> 'RECONCILED' OR u.held_cost_micro <> 0) AS pending,
+                   coalesce(sum(u.held_cost_micro),0)::text AS held_micro,
+                   coalesce(sum(u.settled_cost_micro),0)::text AS settled_micro
+                   {_USAGE_SCOPE}"""),
+                params,
+            )
+            .mappings()
+            .one()
+        )
+        rows = (
+            session.execute(
+                text(f"""SELECT o.task_id,o.run_id,u.operation_id,o.provider,o.model,u.created_at,
+                   u.cost_status,u.held_cost_micro::text,u.reported_estimate_micro::text,
+                   u.invoice_cost_micro::text,u.reported_input_tokens,u.reported_output_tokens
+                   {_USAGE_SCOPE}
+                   ORDER BY u.created_at DESC,u.operation_id DESC LIMIT :limit OFFSET :offset"""),
+                {**params, "limit": limit, "offset": offset},
+            )
+            .mappings()
+            .all()
+        )
+    return {"summary": dict(totals), "items": [dict(row) for row in rows], "offset": offset}
+
+
 def list_model_authorizations(
     engine: Engine, identity: WorkspaceContext, *, limit: int = 20, offset: int = 0
 ) -> dict:

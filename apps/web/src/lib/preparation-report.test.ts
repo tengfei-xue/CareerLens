@@ -21,6 +21,21 @@ function report(): ResearchReport {
     claims: [{ id, type: "fact", review_status: "verified", text: "原文", citation_ids: [id] }] },
     citations: [{ claim_id: id, ordinal: 0, source_id: id, source_version_id: id, chunk_id: id, quote: "原文", locator_json: {} }] };
 }
+test("the shared print and Markdown document covers the full interview, actions and evidence", () => {
+  const value = report();
+  const preparation = value.body_json.preparation!;
+  preparation.overview = { verdict: "总评结论", summary: "整体表现", strengths: ["优势一"], risks: ["风险一"] };
+  preparation.focus_points = [{ key: "a", category: "框架", short_title: "持久执行", requirement_lines: [1],
+    background_status: "not_mentioned", related_background: [], material_status: "keyword_related", citation_ids: [id],
+    action_steps: ["准备故障示例"], follow_ups: [{ question: "怎么恢复？", answer_outline: ["回放步骤"], rubric: "核对幂等性" }] }];
+  preparation.suggested_actions = [{ focus_key: "a", title: "复习 [中断]", kind: "gap_check", estimated_minutes: 20 }];
+  preparation.sections[0]!.items[0]!.answer_outline = ["回答提纲"];
+  const output = exportReportMarkdown(value);
+  for (const line of ["总评结论", "整体表现", "优势一", "风险一", "准备故障示例", "怎么恢复？", "回放步骤", "核对幂等性",
+    "20 分钟", "回答提纲", "引用片段：" + id, "来源版本：" + id, "> 原文"]) assert.ok(output.includes(line), line);
+  assert.ok(output.includes(String.raw`复习 \[中断\]`));
+});
+
 test("requirement actions are readable without extra clicks and the main action leads the page head", () => {
   const value = report();
   const html = renderToStaticMarkup(createElement(ReportView, {

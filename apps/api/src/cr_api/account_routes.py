@@ -291,7 +291,7 @@ def create_account_router(
     @router.delete("/v1/settings/account")
     async def remove_account(
         request: Request,
-        payload: ConfirmAccountDeletion | None = None,
+        payload: ConfirmAccountDeletion,
         origin: Annotated[str | None, Header()] = None,
     ):
         require_write(request, origin)

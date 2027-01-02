@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PersonalDeletionApiError, personalDeletionErrorMessage, personalDeletionSubmissionErrorMessage, requestDeletionPreview, requestPersonalDeletion } from "./personal-deletion-api.ts";
+import { deletionObstacles, PersonalDeletionApiError, personalDeletionErrorMessage, personalDeletionSubmissionErrorMessage, requestDeletionPreview, requestPersonalDeletion } from "./personal-deletion-api.ts";
 
 const keys = ["profile_versions", "role_versions", "role_progress", "interview_reviews", "preparation_drafts", "saved_resources",
   "role_requirement_decisions", "learning_results", "saved_resource_file_blobs",
@@ -19,6 +19,23 @@ const preview = {
   excluded_data: ["shared_source_files_and_indexes", "other_members_data",
     "browser_only_records_and_downloaded_exports", "external_provider_records_and_backups"],
 };
+
+test("history ignores account-only blockers while both operations require settled usage", async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({ ...preview,
+    counts: { ...preview.counts, linked_source_versions: 2, active_job_discovery_runs: 1 },
+    blockers: ["linked_sources_require_ownership_review", "background_work_must_finish"],
+  });
+  try {
+    const { counts } = await requestDeletionPreview();
+    assert.deepEqual(deletionObstacles(counts, "history"), []);
+    assert.equal(deletionObstacles(counts, "account").length, 2);
+    counts.unresolved_model_usage = 3;
+    for (const scope of ["history", "account"] as const) {
+      assert.match(deletionObstacles(counts, scope).join(""), /3 笔模型用量/);
+    }
+  } finally { globalThis.fetch = original; }
+});
 
 test("deletion preview is an explicit bounded uncached request without client identity", async () => {
   const original = globalThis.fetch;

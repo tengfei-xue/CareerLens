@@ -29,6 +29,43 @@ LOCAL_HEADERS = {
 }
 
 
+def test_account_deletion_requires_an_explicit_confirmation(monkeypatch):
+    from cr_api import account_routes
+
+    calls = []
+
+    def delete(engine, identity):
+        calls.append(identity)
+        return {"state": "deleted", "workspaces_erased": 1}
+
+    monkeypatch.setattr(account_routes, "delete_account", delete)
+    monkeypatch.setattr(account_routes.AuthSessions, "revoke_session", AsyncMock())
+    with TestClient(create_app(research_settings()), headers=LOCAL_HEADERS) as client:
+        for body in (None, {}, {"confirmation": "no"}, {"confirmation": "DELETE", "extra": True}):
+            assert client.request("DELETE", "/v1/settings/account", json=body).status_code == 422
+        assert not calls
+        response = client.request("DELETE", "/v1/settings/account", json={"confirmation": "DELETE"})
+        assert response.json() == {"state": "deleted", "workspaces_erased": 1}
+        assert len(calls) == 1
+
+
+def test_model_usage_route_is_private_and_paginated(monkeypatch):
+    from cr_api import privacy_routes
+
+    def usage(engine, identity, *, limit, offset):
+        assert identity.actor_id.int == 2
+        return {"limit": limit, "offset": offset}
+
+    monkeypatch.setattr(privacy_routes, "list_model_usage", usage)
+    with TestClient(create_app(research_settings())) as client:
+        path = "/v1/privacy/model-usage"
+        assert client.get(path).status_code == 401
+        assert client.get(path + "?limit=51", headers=LOCAL_HEADERS).status_code == 422
+        response = client.get(path + "?limit=5&offset=10", headers=LOCAL_HEADERS)
+        assert response.headers["cache-control"] == "private, no-store"
+        assert response.json() == {"limit": 5, "offset": 10}
+
+
 def _image_bytes(fmt: str, *, mode: str = "RGB", color=(32, 120, 210)) -> bytes:
     image = Image.new(mode, (32, 32), color)
     output = BytesIO()

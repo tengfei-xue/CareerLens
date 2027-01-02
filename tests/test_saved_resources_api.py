@@ -8,6 +8,7 @@ from cr_api.main import create_app
 from cr_core.saved_resources import SavedResourceError
 from cr_core.tenancy import WorkspaceContext
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 from test_api import local_headers as local_headers
 from test_api import research_settings
 from test_database import db as db
@@ -300,3 +301,59 @@ def test_saved_resource_api_real_roundtrip_and_owner_isolation(db, local_headers
         assert client.delete(path + "?revision=1", headers=headers).status_code == 204
         assert client.put(path, json=body, headers=headers).status_code == 404
         assert client.get("/v1/saved-resources", headers=headers).json()["total"] == 0
+
+
+@pytest.mark.integration
+def test_mixed_revision_delete_and_file_erasure_are_one_owner_transaction(
+    db, local_headers, authenticate_as
+):
+    owner = new_identity(db)
+    other = new_identity(db)
+    settings = research_settings(database_url=db.app.url.render_as_string(hide_password=False))
+    first, second = str(uuid4()), str(uuid4())
+    payload = {
+        "expected_revision": 0,
+        "resource_id": first,
+        "title": "附件",
+        "origin": "discover",
+        "file_name": "notes.md",
+        "file_content_type": "text/markdown",
+        "file_content_base64": base64.b64encode(b"# Synthetic notes").decode("ascii"),
+    }
+    path = "/v1/saved-resources"
+    with TestClient(
+        create_app(settings), headers={**local_headers, **authenticate_as(owner)}
+    ) as client:
+        receipt = client.post(path, json=payload).raise_for_status().json()
+        assert receipt["source"] == "discover"
+        assert client.post(path, json=payload).raise_for_status().json() == receipt
+        assert client.post(path, json={**payload, "file_content_base64": "YWJj"}).status_code == 409
+        for revision in range(2):
+            client.put(
+                f"{path}/{second}",
+                json={"expected_revision": revision, "title": "note", "note": str(revision)},
+            ).raise_for_status()
+        items = [{"id": first, "revision": 1, "delete_file": True}, {"id": second, "revision": 2}]
+
+        def remove(entries):
+            return client.post(path + "/batch-delete", json={"items": entries})
+
+        assert remove([items[0], items[0]]).status_code == 422
+        assert remove([items[0], {**items[1], "revision": 1}]).status_code == 409
+        assert remove([{**items[0], "delete_file": False}, items[1]]).status_code == 409
+        authenticate_as(other)
+        assert remove(items).status_code == 404
+        authenticate_as(owner)
+        assert client.get(f"{path}/{first}").raise_for_status().json() == receipt
+        assert client.get(f"{path}/{first}/file").raise_for_status().content == b"# Synthetic notes"
+        for _ in range(2):
+            assert remove(items).raise_for_status().json() == {"removed": 2}
+        assert client.get(f"{path}/{second}").status_code == 404
+        assert client.get(f"{path}/{first}/file").status_code == 404
+    with db.owner.connect() as connection:
+        assert connection.scalar(
+            text(
+                "SELECT file_bytes IS NULL AND file_deleted_at IS NOT NULL AND revision=2 FROM saved_resources WHERE id=:id"
+            ),
+            {"id": first},
+        )

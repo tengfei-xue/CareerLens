@@ -5,12 +5,14 @@ import { ExternalLink, Search } from "lucide-react";
 import { fetchCitationSources, type CitationSourceGroup } from "../../lib/research-api";
 import { locatorEntries } from "../../lib/report-view";
 import {
-  deleteSavedResourceFile, downloadSavedResourceFile, fetchSavedResources, removeResources,
+  downloadSavedResourceFile, fetchSavedResources, removeResources,
   resourceErrorMessage, safeResourceUrl, saveResource, type SavedResource,
 } from "../../lib/saved-resources-api";
 import { cn } from "../ui/lib/utils";
 import SourcesDrawer, { SourcesConfirmModal } from "./sources-dialog";
 import SourcesMarkdown from "./sources-markdown";
+import { usePublication } from "./use-publication";
+import EditResourceDrawer from "./edit-resource-drawer";
 import { useSourcesWorkspace } from "./sources-context";
 import {
   BTN_SECONDARY_SM, BTN_TEXT, BTN_TEXT_DANGER, EMPTY, ROW, ROW_ACTIONS, ROW_META, ROW_TITLE, SEARCH_INPUT,
@@ -18,7 +20,7 @@ import {
 } from "./sources-surface";
 
 type SourceFilter = "all" | "manual" | "discover" | "report";
-type ReportRow = { key: string; title: string; link: string | null; chunks: number; tasks: number; sourceId: string; versionId: string };
+type ReportRow = { key: string; saved?: boolean; title: string; link: string | null; chunks: number; tasks: number; sourceId: string; versionId: string };
 type PreviewState =
   | { row: SavedResource; status: "loading" }
   | { row: SavedResource; status: "ready"; body: { kind: "markdown" | "text" | "pdf"; text: string; download: string | null } }
@@ -52,16 +54,23 @@ export default function SavedPanel() {
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
   const [preview, setPreview] = useState<PreviewState | null>(null);
+  const [editing, setEditing] = useState<SavedResource | null>(null);
   const [pendingDelete, setPendingDelete] = useState<SavedResource[] | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const selectAll = useRef<HTMLInputElement>(null);
   const busy = useRef(false);
+  const previewRequest = useRef<AbortController | null>(null);
+  const { publishing, publicationAction } = usePublication((saved) => {
+    setPage((previous) => previous && ({ ...previous, items: previous.items.map((row) => row.id === saved.id ? saved : row) }));
+  });
 
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setSelected(new Set());
+    setPage(null);
     setListError(null);
     const timer = window.setTimeout(() => {
       void fetchSavedResources({ query, source: source === "all" ? undefined : source, offset, limit: PAGE_SIZE, sort: "updated_desc" })
@@ -85,7 +94,7 @@ export default function SavedPanel() {
         const locator = locatorEntries(item.locator_json);
         return {
           key: `${item.source_id}|${item.source_version_id}`,
-          title: item.file,
+          title: item.file, saved: item.saved,
           link: locator.find((entry) => entry.label === "源码链接")?.href ?? null,
           chunks: item.citation_count,
           tasks: item.tasks.length,
@@ -113,10 +122,12 @@ export default function SavedPanel() {
   }, [page]);
 
   const unsavedReportRows = useMemo(() => {
-    if (source !== "all" && source !== "report") return [];
+    if ((source !== "all" && source !== "report") || offset !== 0) return [];
     const savedVersions = new Set((page?.items ?? []).map((row) => `${row.source_id}|${row.source_version_id}`));
-    return (reportRows ?? []).filter((row) => !savedVersions.has(row.key));
-  }, [page, reportRows, source]);
+    const keyword = query.trim().toLowerCase();
+    return (reportRows ?? []).filter((row) => !row.saved && !savedVersions.has(row.key) &&
+      (!keyword || `${row.title} ${row.link ?? ""}`.toLowerCase().includes(keyword)));
+  }, [page, reportRows, source, query, offset]);
 
   const selectableIds = useMemo(() => savedRows.map((row) => row.id), [savedRows]);
   const selectedInView = useMemo(() => selectableIds.filter((id) => selected.has(id)).length, [selectableIds, selected]);
@@ -141,56 +152,63 @@ export default function SavedPanel() {
     });
   }
 
-  /* 后端要求先移除仍存在的附件，再通过批量接口一次删除资料。
-     任一步失败都保留弹窗和未删除项，不假装全部成功。 */
   async function confirmDelete() {
     if (!pendingDelete || busy.current) return;
     busy.current = true; setDeleteBusy(true); setDeleteError(null);
     try {
-      for (const row of pendingDelete) {
-        if (row.file_available) await deleteSavedResourceFile(row.id, row.revision);
-      }
       const removed = await removeResources(pendingDelete.map((row) => ({
-        id: row.id,
-        revision: row.revision + (row.file_available ? 1 : 0),
+        id: row.id, revision: row.revision, delete_file: row.file_available,
       })));
-      if (removed === pendingDelete.length) {
-        setPendingDelete(null);
-        setSelected(new Set());
-        refreshSaved();
-        showToast(pendingDelete.length > 1 ? `已删除 ${removed} 项` : "已删除");
-      } else {
-        setDeleteError(`已删除 ${removed} 项，其余 ${pendingDelete.length - removed} 项未删除成功。`);
-        refreshSaved();
-      }
+      setPendingDelete(null);
+      setSelected(new Set());
+      if (page && offset > 0 && removed >= page.items.length) setOffset(Math.max(0, offset - PAGE_SIZE));
+      refreshSaved();
+      showToast(removed > 1 ? `已删除 ${removed} 项` : "已删除");
     } catch (cause) {
       setDeleteError(resourceErrorMessage(cause));
+      refreshSaved();
     } finally { busy.current = false; setDeleteBusy(false); }
   }
 
-  const closePreview = useCallback(() => setPreview(null), []);
+  const download = preview?.status === "ready" ? preview.body.download : null;
+  useEffect(() => () => { if (download) URL.revokeObjectURL(download); }, [download]);
+  useEffect(() => () => previewRequest.current?.abort(), []);
+  const closePreview = useCallback(() => {
+    previewRequest.current?.abort();
+    setPreview(null);
+  }, []);
 
   async function openPreview(row: SavedResource) {
+    previewRequest.current?.abort();
+    const controller = new AbortController();
+    previewRequest.current = controller;
     setPreview({ row, status: "loading" });
-    if (!row.file_name) {
+    if (!row.file_available) {
       /* 没有附件的条目正文就是它的备注；备注为空时如实展示链接原文，不改写成摘要。 */
       setPreview({ row, status: "ready", body: { kind: "text", text: row.note || row.url || "", download: null } });
       return;
     }
     try {
-      const result = await downloadSavedResourceFile(row.id);
+      const result = await downloadSavedResourceFile(row.id, controller.signal);
+      if (controller.signal.aborted) return;
+      if (row.file_sha256 !== result.sha256 || row.file_name !== result.fileName) {
+        refreshSaved();
+        throw new Error("附件已更新，请重新打开预览。");
+      }
       if (row.file_content_type === "application/pdf") {
         setPreview({ row, status: "ready", body: { kind: "pdf", text: "", download: URL.createObjectURL(result.blob) } });
       } else {
         const text = await result.blob.text();
+        if (controller.signal.aborted) return;
         setPreview({
           row,
           status: "ready",
-          body: { kind: row.file_content_type === "text/markdown" ? "markdown" : "text", text, download: null },
+          body: { kind: row.file_content_type === "text/markdown" ? "markdown" : "text", text, download: URL.createObjectURL(result.blob) },
         });
       }
       setFailed((current) => { const next = new Set(current); next.delete(row.id); return next; });
     } catch (cause) {
+      if (controller.signal.aborted) return;
       setFailed((current) => new Set(current).add(row.id));
       setPreview({ row, status: "error", message: cause instanceof Error ? cause.message : "暂时无法读取这份附件。" });
     }
@@ -255,7 +273,7 @@ export default function SavedPanel() {
         </p>
       ) : null}
 
-      {savedRows.length || unsavedReportRows.length ? (
+      {savedRows.length ? (
         <div className="flex items-center justify-between gap-3 border-b border-slate-900/[0.08] px-2 py-2.5 -mx-2 text-[12.5px] text-[#475569]">
           <label className="flex cursor-pointer items-center gap-2.5 select-none">
             <input
@@ -274,6 +292,7 @@ export default function SavedPanel() {
             <button
               type="button"
               className={BTN_TEXT_DANGER}
+              disabled={!!publishing || loading}
               onClick={() => {
                 const rows = savedRows.filter((row) => selected.has(row.id));
                 if (rows.length) { setDeleteError(null); setPendingDelete(rows); }
@@ -319,6 +338,8 @@ export default function SavedPanel() {
                 </div>
               </div>
               <div className={ROW_ACTIONS}>
+                {publicationAction(row, !!pendingDelete || loading)}
+                <button type="button" className={BTN_TEXT} disabled={!!publishing || loading} onClick={() => setEditing(row)}>编辑</button>
                 <button type="button" className={BTN_TEXT} onClick={() => void openPreview(row)}>
                   {failed.has(row.id) ? "重试" : "预览"}
                 </button>
@@ -326,6 +347,7 @@ export default function SavedPanel() {
                   type="button"
                   className={BTN_TEXT_DANGER}
                   onClick={() => { setDeleteError(null); setPendingDelete([row]); }}
+                  disabled={!!publishing || loading}
                   aria-label={`删除 ${row.title}`}
                 >
                   删除
@@ -396,6 +418,7 @@ export default function SavedPanel() {
         </nav>
       ) : null}
 
+      {editing ? <EditResourceDrawer row={editing} onClose={() => setEditing(null)} /> : null}
       <SourcesDrawer
         open={preview !== null}
         title={preview?.row.title ?? ""}
@@ -409,10 +432,12 @@ export default function SavedPanel() {
                 <ExternalLink className="size-3" aria-hidden="true" />
               </a>
             ) : <span />}
+            {download ? <a className={cn(BTN_SECONDARY_SM, "no-underline")} href={download} download={preview.row.file_name ?? undefined}>下载附件</a> : null}
             <button type="button" className={BTN_SECONDARY_SM} onClick={closePreview}>关闭</button>
           </>
         ) : null}
       >
+        {preview?.row.file_available && preview.row.note ? <p className="mb-4 whitespace-pre-wrap border-b border-slate-200 pb-3 text-sm [overflow-wrap:anywhere]">{preview.row.note}</p> : null}
         {preview?.status === "loading" ? <p className="m-0 text-[13px] text-[#64748b]" role="status">正在读取内容…</p> : null}
         {preview?.status === "error" ? (
           <p className="m-0 text-[13.5px] leading-[1.6] text-[#475569]">{preview.message}</p>
@@ -426,9 +451,6 @@ export default function SavedPanel() {
         {preview?.status === "ready" && preview.body.kind === "pdf" ? (
           <div className="grid gap-3">
             <p className="m-0 text-[13.5px] leading-[1.6] text-[#475569]">PDF 附件无法在页面内预览，可以下载后查看。</p>
-            {preview.body.download ? (
-              <a className={cn(BTN_SECONDARY_SM, "w-fit no-underline")} href={preview.body.download} download={preview.row.file_name ?? undefined}>下载附件</a>
-            ) : null}
           </div>
         ) : null}
       </SourcesDrawer>

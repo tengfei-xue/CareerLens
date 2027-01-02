@@ -207,6 +207,7 @@ def test_refresh_learning_now_re_searches_current_context(db, monkeypatch):
 
     monkeypatch.setattr(learning_refresh, "search_learning_repositories", search)
     outcome = learning_refresh.refresh_learning_now(db.app, owner)
+    assert outcome["new_count"] == 0
     assert outcome["status"] == "ready"
     assert calls == [("FastAPI", 1)]
     assert outcome["result"]["role_id"] == str(role["id"])
@@ -215,7 +216,7 @@ def test_refresh_learning_now_re_searches_current_context(db, monkeypatch):
     stored = latest_learning_results(db.app, owner, role["id"], context)
     assert [item["title"] for item in stored["FastAPI"]["items"]] == ["example/first"]
 
-    learning_refresh.refresh_learning_now(db.app, owner)
+    assert learning_refresh.refresh_learning_now(db.app, owner)["new_count"] == 0
     assert calls[-1] == ("FastAPI", 2)
     assert {
         key: outcome["result"][key] for key in ("page", "page_size", "total", "total_pages")
@@ -245,3 +246,98 @@ def test_refresh_learning_now_re_searches_current_context(db, monkeypatch):
     monkeypatch.setattr(learning_refresh, "search_learning_repositories", search)
     learning_refresh.refresh_learning_now(db.app, owner)
     assert learning_refresh.read_refresh(db.app, owner)["status"] == "ready"
+
+
+def test_manual_refresh_discards_results_if_preparation_context_changes(monkeypatch):
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+
+    contexts = iter(
+        [
+            {"role_id": "one", "topic": "Python", "role_revision": 1, "profile_revision": 1},
+            {"role_id": "one", "topic": "Python", "role_revision": 1, "profile_revision": 2},
+        ]
+    )
+    monkeypatch.setattr(learning_refresh, "_context", lambda *args, **kwargs: next(contexts))
+
+    def session(engine, identity, *, read_only):
+        assert read_only
+        return nullcontext(
+            SimpleNamespace(execute=lambda *_: SimpleNamespace(one_or_none=lambda: None))
+        )
+
+    monkeypatch.setattr(learning_refresh, "workspace_session", session)
+    monkeypatch.setattr(
+        learning_refresh,
+        "search_learning_repositories",
+        lambda topic: {"incomplete": False, "items": []},
+    )
+    identity = SimpleNamespace(workspace_id=uuid4(), actor_id=uuid4())
+    assert learning_refresh.refresh_learning_now(None, identity) == {
+        "status": "waiting",
+        "result": None,
+        "new_count": 0,
+    }
+
+
+@pytest.mark.integration
+def test_filtered_refresh_preserves_automatic_recommendations_and_rolls_back_on_write_failure(
+    db, monkeypatch
+):
+    owner = new_identity(db)
+    replace_profile(
+        db.app,
+        owner,
+        ReplaceProfile(
+            request_id=uuid4(),
+            expected_revision=0,
+            content={"basics": {"summary": "API"}},
+        ),
+    )
+    role = save_role(
+        db.app, owner, role_request(uuid4(), 0).model_copy(update={"description": "FastAPI Redis"})
+    )
+    save_preferences(
+        db.app,
+        owner,
+        SavePreferences(
+            expected_revision=0,
+            time_budget_seconds=600,
+            timezone="UTC",
+            learning_updates={"enabled": True, "notify_new": True},
+        ),
+    )
+    calls = []
+
+    def search(topic):
+        calls.append((topic, _SEARCH_PAGE_CONTEXT.get()))
+        return {
+            "provider": "github-public-repositories",
+            "topic": topic,
+            "checked_at": datetime.now(UTC).isoformat(),
+            "incomplete": False,
+            "items": [],
+            "_search_pages": 3,
+        }
+
+    monkeypatch.setattr(learning_refresh, "search_learning_repositories", search)
+    assert learning_refresh.refresh(db.app, owner) == "ready"
+    baseline = learning_refresh.read_refresh(db.app, owner)
+    other = next(topic for topic in ("FastAPI", "Redis") if topic != baseline["result"]["topic"])
+    manual = learning_refresh.refresh_learning_now(db.app, owner, topic=other)
+    assert manual["result"]["topic"] == other
+    assert learning_refresh.read_refresh(db.app, owner) == baseline
+    context = get_role_preparation_context(db.app, owner, role["id"])
+    assert other in latest_learning_results(db.app, owner, role["id"], context)
+
+    learning_refresh.refresh_learning_now(db.app, owner, role_id=role["id"], topic=other)
+    assert calls[-2:] == [(other, 1), (other, 2)]
+
+    def fail(*args):
+        raise RuntimeError("write failed")
+
+    monkeypatch.setattr(learning_refresh, "_store_result", fail)
+    with pytest.raises(RuntimeError, match="write failed"):
+        learning_refresh.refresh_learning_now(db.app, owner)
+    assert learning_refresh.read_refresh(db.app, owner) == baseline
+    assert list(latest_learning_results(db.app, owner, role["id"], context)) == [other]

@@ -824,7 +824,9 @@ class LearningResult(Base):
     checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     incomplete: Mapped[bool]
     items: Mapped[list] = mapped_column(JSONB)
+    next_search_page: Mapped[int] = mapped_column(Integer, server_default=text("1"))
     __table_args__ = (
+        CheckConstraint("next_search_page BETWEEN 1 AND 66", name="ck_learning_results_page"),
         ForeignKeyConstraint(
             ["workspace_id", "owner_id", "role_id", "role_revision"],
             [

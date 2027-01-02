@@ -8,6 +8,7 @@ from sqlalchemy import Engine
 
 from cr_core.research.catalog import list_task_catalog
 from cr_core.research.report import ReportError, load_task_report
+from cr_core.saved_resources import saved_source_versions
 from cr_core.tenancy import WorkspaceContext
 
 MAX_SUMMARY_REPORTS = 200
@@ -95,6 +96,10 @@ def summarize_report_citations(
             group["citation_count"] += 1
             if all(task["task_id"] != entry["task_id"] for task in group["tasks"]):
                 group["tasks"].append({"task_id": entry["task_id"], "goal": entry["goal"]})
+    versions = {group["source_version_id"] for group in groups.values()}
+    saved = {str(version) for version in saved_source_versions(engine, identity, versions)}
+    for group in groups.values():
+        group["saved"] = str(group["source_version_id"]) in saved
     items = sorted(
         groups.values(),
         key=lambda group: (

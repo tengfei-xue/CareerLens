@@ -243,6 +243,23 @@ def test_create_saved_resource_accepts_link_note_and_file_together(db):
     assert created["file_size"] == len(b"# Notes\n")
     assert get_saved_file(db.app, owner, resource_id)["content"] == b"# Notes\n"
 
+    edited = save_resource(
+        db.app, owner, resource_id, resource_request(1, url=created["url"], note="修订笔记")
+    )
+    assert edited["url"] == created["url"] and edited["file_available"]
+    delete_saved_file(db.app, owner, resource_id, 2)
+    restored = attach_saved_file(
+        db.app,
+        owner,
+        resource_id,
+        expected_revision=3,
+        title="Guide",
+        file_name="notes.md",
+        content_type="text/markdown",
+        content=b"# Revised",
+    )
+    assert restored["url"] == created["url"] and restored["file_available"]
+
     note_only = create_saved_resource(
         db.app, owner, uuid4(), resource_request(url=None, note="仅笔记")
     )
@@ -338,6 +355,15 @@ def test_source_versions_remain_unchanged_and_foreign_sources_are_rejected(db):
         resource_id,
         resource_request(source_id=str(db.a.s), source_version_id=str(db.a.v)),
     )
+    with pytest.raises(SavedResourceError, match="source_immutable"):
+        save_resource(
+            db.app,
+            identity,
+            resource_id,
+            resource_request(
+                1, url="https://example.invalid/changed", source_id=db.a.s, source_version_id=db.a.v
+            ),
+        )
     remove_resource(db.app, identity, resource_id, 1)
     with workspace_session(db.app, identity, read_only=True) as session:
         assert (
@@ -521,3 +547,13 @@ def test_concurrent_writes_have_one_winner(db):
     finally:
         for engine in engines:
             engine.dispose()
+
+
+@pytest.mark.integration
+def test_edit_without_origin_keeps_discovery_provenance(db):
+    owner, resource_id = new_identity(db), uuid4()
+    save_resource(db.app, owner, resource_id, resource_request(origin="discover"))
+    edited = resource_request(1, title="New title")
+    for _ in range(2):
+        saved = save_resource(db.app, owner, resource_id, edited)
+        assert saved["revision"] == 2 and saved["source"] == "discover"

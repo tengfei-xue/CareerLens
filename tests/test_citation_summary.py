@@ -49,6 +49,7 @@ def _patch(monkeypatch, pages, reports):
 
     monkeypatch.setattr(citation_summary, "list_task_catalog", catalog)
     monkeypatch.setattr(citation_summary, "load_task_report", load)
+    monkeypatch.setattr(citation_summary, "saved_source_versions", lambda *args: {"v1"})
     return calls, loads
 
 
@@ -91,6 +92,7 @@ def test_summary_groups_bound_citations_across_pages(monkeypatch):
         3,
     )
     assert [task["task_id"] for task in first["tasks"]] == ["t1", "t3"]
+    assert first["saved"] and not second["saved"]
     assert (second["file"], second["citation_count"]) == ("source-2", 1)
     assert all(item["file"] != "src/unbound.py" for item in summary["items"])
 
@@ -158,6 +160,7 @@ def test_citation_summary_reads_real_report_for_owner_only(
     assert group["source_id"] == fixture.reference.source_id
     assert group["source_version_id"] == fixture.reference.source_version_id
     assert group["citation_count"] == 1
+    assert group["saved"] is False
     assert [task["task_id"] for task in group["tasks"]] == [fixture.task.task_id]
 
     assert summarize_report_citations(db.app, new_identity(db))["items"] == []
@@ -175,4 +178,23 @@ def test_citation_summary_reads_real_report_for_owner_only(
     assert response.status_code == 200
     [item] = response.json()["items"]
     assert item["citation_count"] == 1
+    assert item["saved"] is False
+    from cr_core.saved_resources import SaveResource, remove_resource, save_resource
+
+    resource_id = uuid4()
+    save_resource(
+        db.app,
+        db.a.context,
+        resource_id,
+        SaveResource(
+            expected_revision=0,
+            title="Synthetic",
+            url="https://example.invalid/test",
+            source_id=fixture.reference.source_id,
+            source_version_id=fixture.reference.source_version_id,
+        ),
+    )
+    assert summarize_report_citations(db.app, db.a.context)["items"][0]["saved"] is True
+    remove_resource(db.app, db.a.context, resource_id, 1)
+    assert summarize_report_citations(db.app, db.a.context)["items"][0]["saved"] is False
     assert item["tasks"] == [{"task_id": str(fixture.task.task_id), "goal": "读取已保存原文"}]

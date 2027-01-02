@@ -267,6 +267,7 @@ export async function fetchTaskActivity(taskId: string, before?: number, signal?
 
 export type CitationSourceGroup = {
   file: string;
+  saved?: boolean;
   source_id: string;
   source_version_id: string;
   locator_json: Record<string, unknown>;
@@ -286,14 +287,15 @@ export function parseCitationSources(value: unknown): CitationSourceSummary {
   if (!Array.isArray(data.items) || typeof data.truncated !== "boolean") throw new Error("Invalid response");
   const items = data.items.map((raw): CitationSourceGroup => {
     const item = record(raw);
-    if (!string(item.file) || !item.file || !string(item.source_id) || !string(item.source_version_id) ||
+    if ((item.saved !== undefined && typeof item.saved !== "boolean") ||
+        !string(item.file) || !item.file || !string(item.source_id) || !string(item.source_version_id) ||
         !Array.isArray(item.tasks)) throw new Error("Invalid response");
     const tasks = item.tasks.map((rawTask) => {
       const task = record(rawTask);
       if (!string(task.task_id) || !string(task.goal)) throw new Error("Invalid response");
       return { task_id: task.task_id, goal: task.goal };
     });
-    return { file: item.file, source_id: item.source_id, source_version_id: item.source_version_id,
+    return { file: item.file, ...(item.saved !== undefined ? { saved: item.saved } : {}), source_id: item.source_id, source_version_id: item.source_version_id,
       locator_json: record(item.locator_json), citation_count: safeInteger(item.citation_count, 1), tasks };
   });
   return { items, reports_scanned: safeInteger(data.reports_scanned, 0),

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { deleteSavedResourceFile, downloadSavedResourceFile, fetchSavedResources, fetchSavedResource,
   previewSavedResourceFile, removeResource, removeResources, resourceErrorMessage, ResourceApiError, safeResourceUrl,
-  savedResourceSaveHint, saveResource, uploadSavedResourceFile, createResource } from "./saved-resources-api.ts";
+  savedResourceSaveHint, saveResource, uploadSavedResourceFile, createResource, resourceEdit } from "./saved-resources-api.ts";
 
 const id = "00000000-0000-4000-8000-000000000001";
 const item = { id, revision: 1, title: "合成资料", url: "https://example.invalid/Docs",
@@ -11,6 +11,19 @@ const item = { id, revision: 1, title: "合成资料", url: "https://example.inv
   file_deleted_at: null, file_available: false,
   created_at: "2026-11-16T08:00:00Z", updated_at: "2026-11-16T08:00:00Z" };
 const page = { items: [item], total: 1, limit: 25, offset: 0, categories: [{ name: "检索评估", count: 1 }] };
+
+test("editing a pinned resource preserves its origin and evidence, rejecting stale receipts", async () => {
+  const row = { ...item, source: "discover" as const, source_id: id, source_version_id: id };
+  const edited = resourceEdit(row, " 修改标题 ", " 修改笔记 ", "https://example.invalid/other");
+  assert.deepEqual(edited, { expected_revision: 1, title: "修改标题", note: "修改笔记", url: item.url,
+    category: item.category, tags: item.tags, source_id: id, source_version_id: id, origin: "discover" });
+  assert.equal(resourceEdit(item, "标题", "笔记", "").url, null);
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => Response.json(row);
+    await assert.rejects(saveResource(id, edited), /版本不一致/);
+  } finally { globalThis.fetch = original; }
+});
 
 test("saved-resource filters are encoded and empty category is distinct from all categories", async () => {
   const original = globalThis.fetch;
@@ -47,7 +60,7 @@ test("unified create keeps note and attachment; batch delete sends one real requ
     assert.equal(created.file_name, "notes.md");
     assert.equal(created.file_content_type, "text/markdown");
     assert.equal(await removeResources([{ id, revision: 1 }]), 1);
-    assert.deepEqual(await calls[1]!.json(), { ids: [id], expected_revision: 1 });
+    assert.deepEqual(await calls[1]!.json(), { items: [{ id, revision: 1, delete_file: false }] });
   } finally { globalThis.fetch = original; }
 });
 
@@ -178,4 +191,22 @@ test("没改动时保存按钮置灰并说明原因，新建资料不拦", () =>
   assert.equal(savedResourceSaveHint(original, { ...draft, note: "改过" }, false, false), "");
   assert.equal(savedResourceSaveHint(original, draft, true, false), "");
   assert.equal(savedResourceSaveHint(original, draft, false, true), "");
+});
+
+test("one deletion includes explicit file choices and different revisions, and rejects partial receipts", async () => {
+  const original = globalThis.fetch;
+  const items = [{ id, revision: 1, delete_file: true }, { id: "00000000-0000-4000-8000-000000000085", revision: 3, delete_file: false }];
+  let calls = 0;
+  try {
+    globalThis.fetch = async (_, init) => {
+      assert.deepEqual(JSON.parse(String(init?.body)), { items });
+      calls++;
+      return Response.json({ removed: calls === 1 ? 2 : 1 });
+    };
+    assert.equal(await removeResources(items), 2);
+    assert.equal(calls, 1);
+    await assert.rejects(removeResources(items), /删除结果/);
+    await assert.rejects(removeResources([items[0]!, items[0]!]), /删除参数/);
+    assert.equal(calls, 2);
+  } finally { globalThis.fetch = original; }
 });

@@ -83,3 +83,19 @@ def authenticate_as(monkeypatch):
     monkeypatch.setattr(AuthSessions, "get_session", get_session)
     monkeypatch.setattr(main, "local_auth_version", auth_version)
     return bind
+
+
+@pytest.fixture
+def learning_cooldowns(monkeypatch):
+    from cr_api import learning_routes
+
+    windows = set()
+
+    async def reserve(redis, key, limit, seconds):
+        assert limit == 1
+        if key in windows:
+            raise learning_routes.RateLimitExceeded(seconds)
+        windows.add(key)
+
+    monkeypatch.setattr(learning_routes, "enforce_sliding_window", reserve)
+    return windows

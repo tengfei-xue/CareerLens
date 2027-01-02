@@ -14,6 +14,7 @@ from cr_core.resume_import import ResumeImportError, parse_resume
 from cr_core.saved_resources import (
     MAX_RESOURCE_FILE_BYTES,
     SavedResourceError,
+    SavedResourceRemoval,
     SaveResource,
     attach_saved_file,
     create_saved_resource,
@@ -23,6 +24,7 @@ from cr_core.saved_resources import (
     get_saved_resource,
     list_saved_resources,
     remove_resource,
+    remove_saved_selection,
     save_resource,
     validate_resource_file,
 )
@@ -58,6 +60,11 @@ class CreateSavedResource(SaveResource):
     file_content_base64: StrictStr | None = Field(
         default=None, max_length=4 * ((MAX_RESOURCE_FILE_BYTES + 2) // 3) + 100_000
     )
+
+
+class RemoveSavedSelection(BaseModel):
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+    items: list[SavedResourceRemoval] = Field(min_length=1, max_length=100)
 
 
 class BatchDeleteSavedResources(BaseModel):
@@ -168,6 +175,7 @@ def create_saved_resource_router(
             category=payload.category,
             note=payload.note,
             tags=payload.tags,
+            origin=payload.origin,
             source_id=payload.source_id,
             source_version_id=payload.source_version_id,
         )
@@ -304,11 +312,16 @@ def create_saved_resource_router(
 
     @router.post("/v1/saved-resources/batch-delete", status_code=200)
     async def batch_delete_saved_resources(
-        payload: BatchDeleteSavedResources,
+        payload: BatchDeleteSavedResources | RemoveSavedSelection,
         request: Request,
         origin: Annotated[str | None, Header()] = None,
     ):
         require_write(request, origin)
+        if isinstance(payload, RemoveSavedSelection):
+            removed = await run_in_threadpool(
+                remove_saved_selection, engine, identity_for(request), payload.items
+            )
+            return {"removed": removed}
         removed = await run_in_threadpool(
             delete_saved_resources,
             engine,

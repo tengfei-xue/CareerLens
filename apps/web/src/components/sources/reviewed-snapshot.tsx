@@ -19,6 +19,7 @@ export default function ReviewedSnapshot({ roleId, topic }: { roleId: string; to
   useEffect(() => {
     const controller = new AbortController();
     setSnapshot(null);
+    setSaving(false);
     setLoadState("loading");
     setSaveFailed(false);
     void fetchReviewedLearningSnapshot(roleId, topic, controller.signal).then((value) => {
@@ -55,7 +56,7 @@ export default function ReviewedSnapshot({ roleId, topic }: { roleId: string; to
   if (loadState === "loading") return <p className="m-0 py-3 text-[12px] text-[#64748b]" role="status">正在读取参考版本…</p>;
   if (loadState === "failed" || !snapshot) return null;
 
-  const saved = Boolean(snapshot.source_version_id);
+  const published = Boolean(snapshot.source_version_id);
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-3 text-[12px]" aria-busy={saving}>
       <span className="text-[#64748b]">该方向的固定参考版本</span>
@@ -68,15 +69,15 @@ export default function ReviewedSnapshot({ roleId, topic }: { roleId: string; to
         README.md
       </a>
       <span className="ms-auto flex flex-none items-center gap-2">
-        {saved
-          ? <span className="text-[#64748b]">已收藏</span>
+        {published
+          ? <span className="text-[#64748b]">已有引用版本</span>
           : (
             <button type="button" className={BTN_SECONDARY_SM} disabled={saving} onClick={() => void save()}>
-              {saving ? "正在收藏…" : "收藏"}
+              {saving ? "正在导入…" : "导入参考版本"}
             </button>
           )}
       </span>
-      {saveFailed ? <p className="m-0 w-full text-[12px] text-[#dc2626]" role="alert">收藏失败，请稍后重试。</p> : null}
+      {saveFailed ? <p className="m-0 w-full text-[12px] text-[#dc2626]" role="alert">导入失败，请稍后重试。</p> : null}
     </div>
   );
 }

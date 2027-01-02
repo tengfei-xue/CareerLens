@@ -1,8 +1,5 @@
 import asyncio
 import logging
-import math
-import re
-import time
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Annotated, Literal
@@ -10,23 +7,7 @@ from uuid import UUID, uuid4
 
 from cr_core.config import Settings, get_settings
 from cr_core.database import create_db_engine
-from cr_core.learning_discovery import (
-    LearningDiscoveryError,
-    discovery_topic_reasons,
-    discovery_topics,
-    read_learning_preview,
-    search_learning_repositories,
-)
-from cr_core.learning_pagination import paginate_learning_items
-from cr_core.learning_refresh import (
-    dismissed_learning_urls,
-    read_refresh,
-    refresh_context_status,
-    refresh_learning_now,
-    set_learning_dismissal,
-    visible_learning_items,
-)
-from cr_core.learning_results import latest_learning_results, save_learning_result
+from cr_core.learning_discovery import LearningDiscoveryError
 from cr_core.local_auth import local_auth_version
 from cr_core.memory.service import (
     MemoryError,
@@ -67,20 +48,11 @@ from cr_core.research.reminders import list_task_reminders
 from cr_core.role_diagnostics import role_diagnostic_aggregate
 from cr_core.role_import import parse_role_url
 from cr_core.roles import SaveUserRole, get_role, list_roles, save_role
-from cr_core.saved_resources import (
-    active_saved_urls,
-    bind_saved_source,
-    get_saved_resource,
-)
-from cr_core.sources.publication import SnapshotObjects
-from cr_core.sources.snapshot import SourceError
-from cr_core.storage import storage_client
 from cr_core.tenancy import (
     WorkspaceContext,
     personal_data_operation,
 )
-from fastapi import FastAPI, Header, Path, Query, Request
-from fastapi.responses import Response
+from fastapi import FastAPI, Header, Path, Request
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -105,6 +77,7 @@ from cr_api.diagnostic_routes import (
 )
 from cr_api.http_errors import ErrorResponse, error, register_error_handlers
 from cr_api.job_discovery_routes import create_job_discovery_router
+from cr_api.learning_routes import LearningPublisher, create_learning_router
 from cr_api.local_auth import (
     LocalAuthStore,
     is_trusted_origin,
@@ -139,37 +112,6 @@ class ParseRoleUrl(BaseModel):
         if not value.strip():
             raise ValueError("url must contain non-whitespace characters")
         return value
-
-
-class LearningDismissal(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
-    url: str = Field(max_length=220)
-    dismissed: bool
-
-
-class DiscoverLearningResources(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
-    role_id: UUID = Field(strict=False)
-    topic: StrictStr | None = Field(default=None, min_length=1, max_length=32)
-    page: StrictInt = Field(default=1, ge=1, le=10000)
-    page_size: StrictInt = Field(default=8, ge=1, le=8)
-
-
-class LearningPreviewInput(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
-    role_id: UUID = Field(strict=False)
-    topic: StrictStr = Field(min_length=1, max_length=32)
-    repository: StrictStr = Field(pattern=r"^[A-Za-z0-9-]{1,100}/[A-Za-z0-9_.-]{1,100}$")
-
-
-def saved_github_repository(url: str | None) -> str | None:
-    """Extract an owner/repository pair from a saved GitHub link, or None."""
-    if not url:
-        return None
-    match = re.fullmatch(r"https://github\.com/([A-Za-z0-9-]{1,100}/[A-Za-z0-9_.-]{1,100})/?", url)
-    if match is None or match[1].split("/")[1] in {".", ".."}:
-        return None
-    return match[1]
 
 
 class RoleRequirementDecisionReceipt(BaseModel):
@@ -286,31 +228,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     personal_deletion_preview_slots = asyncio.Semaphore(1)
     personal_deletion_slots = asyncio.Semaphore(1)
     operations_slots = asyncio.Semaphore(2)
-    learning_search_slots = asyncio.Semaphore(2)
-    preparation_source_slots = asyncio.Semaphore(1)
-    next_learning_preview = 0.0
-    next_learning_publish = 0.0
-    learning_search_cooldowns: dict[tuple[str, str], float] = {}
-
-    def learning_search_retry_after(identity: WorkspaceContext) -> int:
-        """Per-owner cooldown: one account's refresh must never throttle another account."""
-        now = time.monotonic()
-        key = (str(identity.workspace_id), str(identity.actor_id))
-        remaining = learning_search_cooldowns.get(key, 0.0) - now
-        if remaining <= 0:
-            learning_search_cooldowns.pop(key, None)
-            return 0
-        if len(learning_search_cooldowns) > 2048:
-            for stale in [
-                item for item, until in learning_search_cooldowns.items() if until <= now
-            ]:
-                learning_search_cooldowns.pop(stale, None)
-        return max(1, math.ceil(remaining))
-
-    def mark_learning_search(identity: WorkspaceContext, seconds: float) -> None:
-        learning_search_cooldowns[(str(identity.workspace_id), str(identity.actor_id))] = (
-            time.monotonic() + seconds
-        )
+    publisher = LearningPublisher(engine, settings)
 
     identity_mode = "local"
 
@@ -455,360 +373,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             save_preferences, engine, controlled_identity(request), payload
         )
 
-    @app.get("/v1/learning-resources/context/{role_id}")
-    async def learning_resource_context(role_id: UUID, request: Request):
-        identity = controlled_identity(request)
-        context = await run_in_threadpool(get_role_preparation_context, engine, identity, role_id)
-        reasons = discovery_topic_reasons(context)
-        recent = await run_in_threadpool(
-            latest_learning_results, engine, identity, role_id, context
+    app.include_router(
+        create_learning_router(
+            engine=engine,
+            redis=app_redis,
+            publisher=publisher,
+            identity_for=controlled_identity,
+            require_write=require_local_write_origin,
         )
-        return {
-            "provider": "github-public-repositories",
-            "role_id": role_id,
-            "role_revision": context["role"]["revision"],
-            "profile_revision": context["profile"]["revision"],
-            "topics": list(reasons),
-            "topic_reasons": reasons,
-            "recent_results": [recent[topic] for topic in reasons if topic in recent],
-        }
-
-    @app.get("/v1/learning-resources/context/{role_id}/snapshot")
-    async def read_learning_snapshot(
-        role_id: UUID, request: Request, topic: Annotated[str, Query(min_length=1, max_length=32)]
-    ):
-        from cr_core.learning_publication import reviewed_snapshot_status
-
-        identity = controlled_identity(request)
-        context = await run_in_threadpool(get_role_preparation_context, engine, identity, role_id)
-        if topic not in discovery_topics(context):
-            raise LearningDiscoveryError("learning_topic_invalid")
-        return await run_in_threadpool(reviewed_snapshot_status, engine, identity, topic)
-
-    @app.post("/v1/learning-resources/context/{role_id}/snapshot")
-    async def import_learning_snapshot(
-        role_id: UUID,
-        request: Request,
-        topic: Annotated[str, Query(min_length=1, max_length=32)],
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        from cr_core.learning_catalog import reviewed_learning_document
-        from cr_core.learning_publication import reviewed_snapshot_status
-
-        require_local_write_origin(request, origin)
-        identity = controlled_identity(request)
-        context = await run_in_threadpool(get_role_preparation_context, engine, identity, role_id)
-        if topic not in discovery_topics(context) or reviewed_learning_document(topic) is None:
-            raise LearningDiscoveryError("learning_topic_invalid")
-        current = await run_in_threadpool(reviewed_snapshot_status, engine, identity, topic)
-        if current and current["source_version_id"]:
-            return current
-        await publish_preparation_source(identity, topic)
-        return await run_in_threadpool(reviewed_snapshot_status, engine, identity, topic)
-
-    @app.get("/v1/learning-resources/automatic")
-    async def read_automatic_learning_resources(
-        request: Request,
-        page: Annotated[int, Query(ge=1, le=10000)] = 1,
-        page_size: Annotated[int, Query(ge=1, le=8)] = 8,
-    ):
-        return await run_in_threadpool(
-            read_refresh,
-            engine,
-            controlled_identity(request),
-            page=page,
-            page_size=page_size,
-        )
-
-    @app.post("/v1/learning-resources/dismissals", status_code=204)
-    async def update_learning_dismissal(
-        payload: LearningDismissal,
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        await run_in_threadpool(
-            set_learning_dismissal,
-            engine,
-            controlled_identity(request),
-            payload.url,
-            payload.dismissed,
-        )
-        return Response(status_code=204)
-
-    @app.post("/v1/learning-resources/discover")
-    async def discover_learning_resources(
-        payload: DiscoverLearningResources,
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        require_local_write_origin(request, origin)
-        identity = controlled_identity(request)
-        context = await run_in_threadpool(
-            get_role_preparation_context, engine, identity, payload.role_id
-        )
-        topics = discovery_topics(context)
-        topic = payload.topic or next(iter(topics), None)
-        if topic is None or topic not in topics:
-            raise LearningDiscoveryError("learning_topic_invalid")
-        # Anonymous provider quota: one new search per owner every 10s; the concurrency
-        # semaphore protects the shared upstream without letting one account block another.
-        retry_after = learning_search_retry_after(identity)
-        if retry_after or learning_search_slots.locked():
-            code = "LEARNING_SEARCH_RATE_LIMITED" if retry_after else "LEARNING_SEARCH_BUSY"
-            response = error(request, 429, code, "Retry search later")
-            response.headers["Retry-After"] = str(retry_after or 2)
-            return response
-        mark_learning_search(identity, 10)
-        async with learning_search_slots:
-            result = await run_in_threadpool(search_learning_repositories, topic)
-        result = {
-            **result,
-            "role_id": payload.role_id,
-            "role_revision": context["role"]["revision"],
-            "profile_revision": context["profile"]["revision"],
-        }
-        await run_in_threadpool(save_learning_result, engine, identity, result)
-        items = result["items"]
-        if items:
-            dismissed = await run_in_threadpool(dismissed_learning_urls, engine, identity)
-            items = visible_learning_items(items, dismissed)
-        page_items, pagination = paginate_learning_items(
-            items, page=payload.page, page_size=payload.page_size
-        )
-        saved = await run_in_threadpool(
-            active_saved_urls, engine, identity, [item["url"] for item in page_items]
-        )
-        return {
-            **result,
-            "items": [{**item, "saved": item["url"] in saved} for item in page_items],
-            **pagination,
-            "role_id": payload.role_id,
-            "role_revision": context["role"]["revision"],
-            "profile_revision": context["profile"]["revision"],
-        }
-
-    @app.post("/v1/learning-resources/refresh")
-    async def refresh_learning_resources(
-        request: Request,
-        page: Annotated[int, Query(ge=1, le=10000)] = 1,
-        page_size: Annotated[int, Query(ge=1, le=8)] = 8,
-        role_id: UUID | None = None,
-        topic: Annotated[str | None, Query(min_length=1, max_length=32)] = None,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        """Re-run discovery for the owner's current role instead of replaying the last result."""
-        require_local_write_origin(request, origin)
-        identity = controlled_identity(request)
-        if role_id is None and topic is None:
-            context_status = await run_in_threadpool(refresh_context_status, engine, identity)
-        else:
-            context_status = await run_in_threadpool(
-                refresh_context_status,
-                engine,
-                identity,
-                role_id=role_id,
-                topic=topic,
-            )
-        if context_status != "available":
-            failures = {
-                "profile_missing": (
-                    "LEARNING_PROFILE_MISSING",
-                    "Complete and save your background before refreshing learning resources",
-                ),
-                "role_missing": (
-                    "LEARNING_ROLE_MISSING",
-                    "Add a target role before refreshing learning resources",
-                ),
-                "topic_missing": (
-                    "LEARNING_TOPIC_MISSING",
-                    "The target role has no recognized technical topic for learning discovery",
-                ),
-            }
-            code, detail = failures[context_status]
-            return error(request, 409, code, detail)
-        retry_after = learning_search_retry_after(identity)
-        if retry_after or learning_search_slots.locked():
-            code = "LEARNING_SEARCH_RATE_LIMITED" if retry_after else "LEARNING_SEARCH_BUSY"
-            response = error(request, 429, code, "Retry search later")
-            response.headers["Retry-After"] = str(retry_after or 2)
-            return response
-        mark_learning_search(identity, 10)
-        async with learning_search_slots:
-            selection = (
-                {"role_id": role_id, "topic": topic}
-                if role_id is not None or topic is not None
-                else {}
-            )
-            return await run_in_threadpool(
-                refresh_learning_now,
-                engine,
-                identity,
-                **selection,
-                page=page,
-                page_size=page_size,
-            )
-
-    @app.post("/v1/learning-resources/preview")
-    async def preview_learning_resource(
-        payload: LearningPreviewInput,
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        nonlocal next_learning_preview
-        require_local_write_origin(request, origin)
-        identity = controlled_identity(request)
-        context = await run_in_threadpool(
-            get_role_preparation_context, engine, identity, payload.role_id
-        )
-        if payload.topic not in discovery_topics(context):
-            raise LearningDiscoveryError("learning_topic_invalid")
-        role_revision = context["role"]["revision"]
-        profile_revision = context["profile"]["revision"]
-        recent = await run_in_threadpool(
-            latest_learning_results, engine, identity, payload.role_id, context
-        )
-        items = recent.get(payload.topic, {}).get("items", [])
-        if not any(item["title"] == payload.repository for item in items):
-            automatic = (await run_in_threadpool(read_refresh, engine, identity))["result"]
-            if (
-                not automatic
-                or str(automatic["role_id"]) != str(payload.role_id)
-                or automatic["role_revision"] != role_revision
-                or automatic["profile_revision"] != profile_revision
-                or automatic["topic"] != payload.topic
-                or not any(item["title"] == payload.repository for item in automatic["items"])
-            ):
-                raise LearningDiscoveryError("learning_candidate_missing")
-        if learning_search_slots.locked() or time.monotonic() < next_learning_preview:
-            raise LearningDiscoveryError("learning_search_rate_limited")
-        next_learning_preview = time.monotonic() + 2
-        async with learning_search_slots:
-            return await run_in_threadpool(read_learning_preview, payload.repository)
-
-    @app.post("/v1/learning-resources/publish")
-    async def publish_learning_candidate(
-        payload: LearningPreviewInput,
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        from cr_core.learning_publication import publish_candidate_document
-
-        nonlocal next_learning_publish
-        require_local_write_origin(request, origin)
-        identity = controlled_identity(request)
-        context = await run_in_threadpool(
-            get_role_preparation_context, engine, identity, payload.role_id
-        )
-        if payload.topic not in discovery_topics(context):
-            raise LearningDiscoveryError("learning_topic_invalid")
-        role_revision = context["role"]["revision"]
-        profile_revision = context["profile"]["revision"]
-        recent = await run_in_threadpool(
-            latest_learning_results, engine, identity, payload.role_id, context
-        )
-        items = recent.get(payload.topic, {}).get("items", [])
-        if not any(item["title"] == payload.repository for item in items):
-            automatic = (await run_in_threadpool(read_refresh, engine, identity))["result"]
-            if (
-                not automatic
-                or str(automatic["role_id"]) != str(payload.role_id)
-                or automatic["role_revision"] != role_revision
-                or automatic["profile_revision"] != profile_revision
-                or automatic["topic"] != payload.topic
-                or not any(item["title"] == payload.repository for item in automatic["items"])
-            ):
-                raise LearningDiscoveryError("learning_candidate_missing")
-        if learning_search_slots.locked() or time.monotonic() < next_learning_publish:
-            raise LearningDiscoveryError("learning_search_rate_limited")
-        next_learning_publish = time.monotonic() + 2
-
-        def publish():
-            client = storage_client(settings)
-            try:
-                result = publish_candidate_document(
-                    engine,
-                    identity,
-                    SnapshotObjects(client, settings.minio_bucket),
-                    payload.repository,
-                )
-            finally:
-                client.close()
-            bind_saved_source(
-                engine,
-                identity,
-                f"https://github.com/{payload.repository}",
-                result.source_id,
-                result.source_version_id,
-            )
-            return {
-                "repository": payload.repository,
-                "source_id": str(result.source_id),
-                "source_version_id": str(result.source_version_id),
-                "reused": result.reused,
-            }
-
-        try:
-            async with learning_search_slots:
-                return await run_in_threadpool(publish)
-        except SourceError as exc:
-            learning_codes = {
-                "learning_readme_missing",
-                "learning_readme_too_large",
-                "learning_search_rate_limited",
-                "learning_search_invalid_response",
-                "learning_search_unavailable",
-            }
-            if exc.code in learning_codes:
-                raise LearningDiscoveryError(exc.code) from None
-            logger.warning("Learning candidate publication failed: %s", exc.code)
-            raise LearningDiscoveryError("learning_search_unavailable") from None
-
-    @app.post("/v1/saved-resources/{resource_id}/publish")
-    async def publish_saved_resource(
-        resource_id: UUID,
-        request: Request,
-        origin: Annotated[str | None, Header()] = None,
-    ):
-        from cr_core.learning_publication import publish_candidate_document
-
-        nonlocal next_learning_publish
-        require_local_write_origin(request, origin)
-        identity = controlled_identity(request)
-        if learning_search_slots.locked() or time.monotonic() < next_learning_publish:
-            raise LearningDiscoveryError("learning_search_rate_limited")
-        next_learning_publish = time.monotonic() + 2
-
-        def publish():
-            row = get_saved_resource(engine, identity, resource_id)
-            repository = saved_github_repository(row["url"])
-            if repository is None:
-                raise LearningDiscoveryError("learning_repository_invalid")
-            if row["source_version_id"] is not None:
-                return row
-            client = storage_client(settings)
-            try:
-                result = publish_candidate_document(
-                    engine,
-                    identity,
-                    SnapshotObjects(client, settings.minio_bucket),
-                    repository,
-                )
-            finally:
-                client.close()
-            bind_saved_source(
-                engine, identity, row["url"], result.source_id, result.source_version_id
-            )
-            return get_saved_resource(engine, identity, resource_id)
-
-        try:
-            async with learning_search_slots:
-                return await run_in_threadpool(publish)
-        except SourceError as exc:
-            if exc.code.startswith("learning_"):
-                raise LearningDiscoveryError(exc.code) from None
-            logger.warning("Saved resource publication failed: %s", exc.code)
-            raise LearningDiscoveryError("learning_search_unavailable") from None
+    )
 
     @app.get("/v1/roles")
     async def read_roles(request: Request, archived: bool = False):
@@ -998,7 +571,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             try:
                 return await convert()
             except PreparationSourceMissing as missing:
-                if missing.topic is None or preparation_source_slots.locked():
+                if missing.topic is None or publisher.slots.locked():
                     raise
                 topic = missing.topic
             if topic in attempted or len(attempted) >= 4:
@@ -1007,32 +580,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 return await convert(allow_fallback=True)
             attempted.add(topic)
             try:
-                await publish_preparation_source(identity, topic)
+                await publisher.reviewed(identity, topic)
             except LearningDiscoveryError:
                 raise PreparationPlanError("no_relevant_published_source") from None
-
-    async def publish_preparation_source(identity: WorkspaceContext, topic: str):
-        if preparation_source_slots.locked():
-            raise LearningDiscoveryError("learning_search_rate_limited")
-        async with preparation_source_slots:
-
-            def publish():
-                from cr_core.learning_publication import publish_learning_document
-                from cr_core.sources.publication import SnapshotObjects
-
-                client = storage_client(settings)
-                try:
-                    publish_learning_document(
-                        engine, identity, SnapshotObjects(client, settings.minio_bucket), topic
-                    )
-                finally:
-                    client.close()
-
-            try:
-                await run_in_threadpool(publish)
-            except SourceError as exc:
-                logger.warning("Preparation source publication failed: %s", exc.code)
-                raise LearningDiscoveryError("learning_search_unavailable") from None
 
     @app.post("/v1/research-plans", status_code=201)
     async def submit_profile_plan(

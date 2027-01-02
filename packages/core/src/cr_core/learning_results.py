@@ -4,6 +4,7 @@ from datetime import datetime
 
 from sqlalchemy import select, tuple_
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
 
 from cr_core.learning_discovery import normalize_learning_url
 from cr_core.learning_pagination import paginate_learning_items
@@ -23,10 +24,11 @@ def latest_learning_results(engine, identity: WorkspaceContext, role_id, context
             )
         )
         results = {}
+        rows = rows.all()
+        urls = {item["url"] for row in rows for item in row.items}
+        saved = _saved_versions(session, identity, urls)
+        dismissed = _dismissed_urls(session, identity, urls)
         for row in rows:
-            urls = {item["url"] for item in row.items}
-            saved = _saved_urls(session, identity, urls)
-            dismissed = _dismissed_urls(session, identity, urls)
             visible = [
                 item for item in row.items if normalize_learning_url(item["url"]) not in dismissed
             ]
@@ -39,13 +41,19 @@ def latest_learning_results(engine, identity: WorkspaceContext, role_id, context
                 "topic": row.topic,
                 "checked_at": row.checked_at.isoformat(),
                 "incomplete": row.incomplete,
-                "items": [{**item, "saved": item["url"] in saved} for item in page_items],
+                "items": _with_bookmarks(page_items, saved),
                 **pagination,
             }
         return results
 
 
 def save_learning_result(engine, identity: WorkspaceContext, result: dict) -> None:
+    with workspace_session(engine, identity) as session:
+        store_learning_result(session, identity, result)
+
+
+def store_learning_result(session: Session, identity: WorkspaceContext, result: dict) -> None:
+    page = result.get("_search_page", 1)
     values = {
         "workspace_id": identity.workspace_id,
         "owner_id": identity.actor_id,
@@ -56,47 +64,63 @@ def save_learning_result(engine, identity: WorkspaceContext, result: dict) -> No
         "checked_at": datetime.fromisoformat(result["checked_at"]),
         "incomplete": result["incomplete"],
         "items": result["items"],
+        "next_search_page": page + 1 if page < result.get("_search_pages", 1) else 1,
     }
-    with workspace_session(engine, identity) as session:
-        statement = insert(LearningResult).values(**values)
-        incoming = tuple_(
-            statement.excluded.role_revision,
-            statement.excluded.profile_revision,
-            statement.excluded.checked_at,
-        )
-        stored = tuple_(
-            LearningResult.role_revision,
-            LearningResult.profile_revision,
-            LearningResult.checked_at,
-        )
-        session.execute(
-            statement.on_conflict_do_update(
-                index_elements=["workspace_id", "owner_id", "role_id", "topic"],
-                set_={
-                    "role_revision": statement.excluded.role_revision,
-                    "profile_revision": statement.excluded.profile_revision,
-                    "checked_at": statement.excluded.checked_at,
-                    "incomplete": statement.excluded.incomplete,
-                    "items": statement.excluded["items"],
-                },
-                where=incoming > stored,
-            )
-        )
-
-
-def _saved_urls(session, identity: WorkspaceContext, urls: set[str]) -> set[str]:
-    if not urls:
-        return set()
-    return set(
-        session.scalars(
-            select(SavedResource.url).where(
-                SavedResource.workspace_id == identity.workspace_id,
-                SavedResource.owner_id == identity.actor_id,
-                SavedResource.removed_at.is_(None),
-                SavedResource.url.in_(urls),
-            )
+    statement = insert(LearningResult).values(**values)
+    incoming = tuple_(
+        statement.excluded.role_revision,
+        statement.excluded.profile_revision,
+        statement.excluded.checked_at,
+    )
+    stored = tuple_(
+        LearningResult.role_revision,
+        LearningResult.profile_revision,
+        LearningResult.checked_at,
+    )
+    session.execute(
+        statement.on_conflict_do_update(
+            index_elements=["workspace_id", "owner_id", "role_id", "topic"],
+            set_={
+                "role_revision": statement.excluded.role_revision,
+                "profile_revision": statement.excluded.profile_revision,
+                "checked_at": statement.excluded.checked_at,
+                "incomplete": statement.excluded.incomplete,
+                "items": statement.excluded["items"],
+                "next_search_page": statement.excluded.next_search_page,
+            },
+            where=incoming > stored,
         )
     )
+
+
+def _saved_versions(session, identity: WorkspaceContext, urls: set[str]) -> dict:
+    if not urls:
+        return {}
+    rows = session.execute(
+        select(SavedResource.url, SavedResource.id, SavedResource.source_version_id).where(
+            SavedResource.workspace_id == identity.workspace_id,
+            SavedResource.owner_id == identity.actor_id,
+            SavedResource.removed_at.is_(None),
+            SavedResource.url.in_(urls),
+        )
+    )
+    return {
+        row.url: {"saved_resource_id": row.id, "source_version_id": row.source_version_id}
+        for row in rows
+    }
+
+
+def _with_bookmarks(items: list[dict], saved: dict) -> list[dict]:
+    return [{**item, "saved": item["url"] in saved, **saved.get(item["url"], {})} for item in items]
+
+
+def learning_bookmarks(engine, identity: WorkspaceContext, items: list[dict]) -> list[dict]:
+    if not items:
+        return []
+    with workspace_session(engine, identity, read_only=True) as session:
+        return _with_bookmarks(
+            items, _saved_versions(session, identity, {item["url"] for item in items})
+        )
 
 
 def _dismissed_urls(session, identity: WorkspaceContext, urls: set[str]) -> set[str]:

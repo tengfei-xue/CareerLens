@@ -381,6 +381,7 @@ def register_error_handlers(app: FastAPI) -> None:
                 if exc.code
                 in {
                     "saved_resource_revision_conflict",
+                    "saved_resource_source_immutable",
                     "saved_resource_duplicate_url",
                     "saved_resource_file_already_attached",
                     "saved_resource_file_must_be_deleted_first",

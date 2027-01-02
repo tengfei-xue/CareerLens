@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   discoverLearningResources, fetchAutomaticLearningResources, fetchLearningContext, fetchLearningPreview,
-  refreshLearningResources,
-  learningErrorMessage, learningResultsMatchContext, LearningApiError,
+  canPublishSavedLink, publicationError, publishSavedResource, refreshLearningResources,
+  learningErrorMessage, learningResultsMatchContext, latestLearningResults, LearningApiError,
   setLearningResourceDismissed,
   type LearningContext,
 } from "./learning-resources-api.ts";
@@ -210,4 +210,72 @@ test("automatic learning results are strict, uncached and scoped to the selected
       assert.deepEqual(await fetchAutomaticLearningResources(), body);
     }
   } finally { globalThis.fetch = original; }
+});
+
+test("refresh preserves either individual filter and rejects unrelated results", async () => {
+  const original = globalThis.fetch;
+  const calls: URLSearchParams[] = [];
+  globalThis.fetch = async (input) => {
+    calls.push(new URL(String(input)).searchParams);
+    return Response.json({ status: "ready", result: results, new_count: 0 });
+  };
+  try {
+    await refreshLearningResources(undefined, 1, id);
+    assert.equal(calls[0]!.get("role_id"), id);
+    assert.equal(calls[0]!.has("topic"), false);
+    await refreshLearningResources(undefined, 1, undefined, "FastAPI");
+    assert.equal(calls[1]!.get("topic"), "FastAPI");
+    assert.equal(calls[1]!.has("role_id"), false);
+    await assert.rejects(refreshLearningResources(undefined, 1, id, "Kafka"), /不一致/);
+  } finally { globalThis.fetch = original; }
+});
+
+test("discovery separates a personal link from a bound citation version", async () => {
+  const original = globalThis.fetch;
+  try {
+    const item = { ...results.items[0], saved_resource_id: id, source_version_id: null };
+    globalThis.fetch = async () => Response.json({ ...results, items: [item] });
+    assert.deepEqual((await discoverLearningResources(id, "FastAPI")).items[0], item);
+    for (const bad of [{ saved: false }, { saved_resource_id: "invalid" }, { source_version_id: "invalid" }]) {
+      globalThis.fetch = async () => Response.json({ ...results, items: [{ ...item, ...bad }] });
+      await assert.rejects(discoverLearningResources(id, "FastAPI"), /版本不一致/);
+    }
+  } finally { globalThis.fetch = original; }
+});
+
+test("only a published receipt for the current bookmark enables citation", async () => {
+  const original = globalThis.fetch;
+  const url = "https://github.com/example/guide";
+  const saved = { id, revision: 2, title: "example/guide", url, category: "", note: "", tags: [],
+    source_id: "00000000-0000-4000-8000-000000000002", source_version_id: "00000000-0000-4000-8000-000000000003",
+    file_name: null, file_content_type: null, file_size: null, file_sha256: null,
+    file_deleted_at: null, file_available: false, created_at: results.checked_at, updated_at: results.checked_at };
+  try {
+    for (const link of [url, url + "/"]) assert.equal(canPublishSavedLink(link), true);
+    for (const link of [null, url + "?ref=x", url + "/tree/main", "https://example.invalid/guide", "https://github.com/abc/.."]) {
+      assert.equal(canPublishSavedLink(link), false);
+    }
+    globalThis.fetch = async (input, init) => {
+      assert.equal(init?.method, "POST");
+      assert.equal(new URL(String(input)).pathname, `/v1/saved-resources/${id}/publish`);
+      return Response.json(saved);
+    };
+    assert.deepEqual(await publishSavedResource(id), saved);
+    for (const patch of [{ id: saved.source_id }, { source_id: null, source_version_id: null }]) {
+      globalThis.fetch = async () => Response.json({ ...saved, ...patch });
+      await assert.rejects(publishSavedResource(id), /版本未保存/);
+    }
+    assert.match(publicationError(new LearningApiError(404, "LEARNING_README_MISSING")), /README/);
+    assert.match(publicationError(new LearningApiError(429)), /稍后/);
+  } finally { globalThis.fetch = original; }
+});
+
+
+test("automatic results never replace a newer manual search or a removed topic", () => {
+  const selected = { ...context, topics: ["FastAPI"], recent_results: [results] };
+  const newer = { ...results, checked_at: "2027-01-01T12:00:01Z", items: [] };
+  assert.deepEqual(latestLearningResults(selected, newer), [newer]);
+  assert.deepEqual(latestLearningResults({ ...selected, recent_results: [newer] }, results), [newer]);
+  assert.deepEqual(latestLearningResults(selected, { ...newer, topic: "Redis" }), [results]);
+  assert.deepEqual(latestLearningResults(selected, { ...newer, role_revision: 2 }), [results]);
 });

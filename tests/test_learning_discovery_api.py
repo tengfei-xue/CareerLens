@@ -1,7 +1,8 @@
+import os
 from uuid import UUID, uuid4
 
 import pytest
-from cr_api import main
+from cr_api import learning_routes, main
 from cr_core.learning_discovery import LearningDiscoveryError
 from cr_core.preparation import PreparationError
 from fastapi.testclient import TestClient
@@ -28,7 +29,7 @@ def test_reviewed_snapshot_routes_bind_topic_to_owned_role(monkeypatch, local_he
 
     role, version = uuid4(), uuid4()
     writes = []
-    monkeypatch.setattr(main, "get_role_preparation_context", lambda *_: context())
+    monkeypatch.setattr(learning_routes, "get_role_preparation_context", lambda *_: context())
     monkeypatch.setattr(learning_publication, "reviewed_snapshot_status", lambda *_: None)
     monkeypatch.setattr(
         learning_publication, "publish_learning_document", lambda *args: writes.append(args)
@@ -47,7 +48,7 @@ def test_reviewed_snapshot_routes_bind_topic_to_owned_role(monkeypatch, local_he
         assert writes == []
         react = context()
         react["comparison"]["requirements"][0]["text"] = "React components"
-        monkeypatch.setattr(main, "get_role_preparation_context", lambda *_: react)
+        monkeypatch.setattr(learning_routes, "get_role_preparation_context", lambda *_: react)
         status = {
             "url": "https://github.com/react/react/blob/" + "a" * 40 + "/README.md",
             "source_version_id": None,
@@ -66,7 +67,9 @@ def test_reviewed_snapshot_routes_bind_topic_to_owned_role(monkeypatch, local_he
     assert writes == [(UUID(int=2), "React")]
 
 
-def test_discovery_guards_context_and_provider_quota(monkeypatch, local_headers):
+def test_discovery_guards_context_and_provider_quota(
+    learning_cooldowns, monkeypatch, local_headers
+):
     calls = []
     reads = []
     role = uuid4()
@@ -79,10 +82,10 @@ def test_discovery_guards_context_and_provider_quota(monkeypatch, local_headers)
         calls.append(topic)
         return {"provider": "github-public-repositories", "topic": topic, "items": []}
 
-    monkeypatch.setattr(main, "get_role_preparation_context", read)
-    monkeypatch.setattr(main, "search_learning_repositories", search)
-    monkeypatch.setattr(main, "latest_learning_results", lambda *args: {}, raising=False)
-    monkeypatch.setattr(main, "save_learning_result", lambda *args: {}, raising=False)
+    monkeypatch.setattr(learning_routes, "get_role_preparation_context", read)
+    monkeypatch.setattr(learning_routes, "search_learning_repositories", search)
+    monkeypatch.setattr(learning_routes, "latest_learning_results", lambda *args: {}, raising=False)
+    monkeypatch.setattr(learning_routes, "save_learning_result", lambda *args: {}, raising=False)
     with TestClient(main.create_app(research_settings())) as client:
         response = client.get(f"/v1/learning-resources/context/{role}", headers=local_headers)
         assert response.status_code == 200
@@ -122,7 +125,7 @@ def test_discovery_guards_context_and_provider_quota(monkeypatch, local_headers)
 
 
 def test_refresh_explains_missing_profile_or_role_context(monkeypatch, local_headers):
-    monkeypatch.setattr(main, "refresh_context_status", lambda *_: "profile_missing")
+    monkeypatch.setattr(learning_routes, "refresh_context_status", lambda *_: "profile_missing")
     with TestClient(main.create_app(research_settings())) as client:
         response = client.post("/v1/learning-resources/refresh", headers=local_headers)
         assert response.status_code == 409
@@ -143,9 +146,9 @@ def test_learning_context_returns_saved_results_for_current_role_and_profile(
         "incomplete": False,
         "items": [],
     }
-    monkeypatch.setattr(main, "get_role_preparation_context", lambda *_: context())
+    monkeypatch.setattr(learning_routes, "get_role_preparation_context", lambda *_: context())
     monkeypatch.setattr(
-        main,
+        learning_routes,
         "latest_learning_results",
         lambda *_: {"FastAPI": recent},
         raising=False,
@@ -158,12 +161,14 @@ def test_learning_context_returns_saved_results_for_current_role_and_profile(
     assert response.json()["recent_results"] == [recent]
 
 
-def test_manual_learning_search_persists_the_version_bound_result(monkeypatch, local_headers):
+def test_manual_learning_search_persists_the_version_bound_result(
+    learning_cooldowns, monkeypatch, local_headers
+):
     role = uuid4()
     saved = []
-    monkeypatch.setattr(main, "get_role_preparation_context", lambda *_: context())
+    monkeypatch.setattr(learning_routes, "get_role_preparation_context", lambda *_: context())
     monkeypatch.setattr(
-        main,
+        learning_routes,
         "search_learning_repositories",
         lambda topic: {
             "provider": "github-public-repositories",
@@ -178,7 +183,7 @@ def test_manual_learning_search_persists_the_version_bound_result(monkeypatch, l
         saved.append((identity.actor_id, result.copy()))
         return {"saved_urls": [], "dismissed_urls": []}
 
-    monkeypatch.setattr(main, "save_learning_result", persist, raising=False)
+    monkeypatch.setattr(learning_routes, "save_learning_result", persist, raising=False)
     with TestClient(main.create_app(research_settings())) as client:
         response = client.post(
             "/v1/learning-resources/discover",
@@ -194,11 +199,13 @@ def test_manual_learning_search_persists_the_version_bound_result(monkeypatch, l
     assert saved[0][1]["role_id"] == role
 
 
-def test_manual_learning_search_returns_paginated_visible_results(monkeypatch, local_headers):
+def test_manual_learning_search_returns_paginated_visible_results(
+    learning_cooldowns, monkeypatch, local_headers
+):
     role = uuid4()
-    monkeypatch.setattr(main, "get_role_preparation_context", lambda *_: context())
+    monkeypatch.setattr(learning_routes, "get_role_preparation_context", lambda *_: context())
     monkeypatch.setattr(
-        main,
+        learning_routes,
         "search_learning_repositories",
         lambda topic: {
             "provider": "github-public-repositories",
@@ -217,9 +224,13 @@ def test_manual_learning_search_returns_paginated_visible_results(monkeypatch, l
             ],
         },
     )
-    monkeypatch.setattr(main, "save_learning_result", lambda *args: {})
-    monkeypatch.setattr(main, "dismissed_learning_urls", lambda *args: set())
-    monkeypatch.setattr(main, "active_saved_urls", lambda *args: set())
+    monkeypatch.setattr(learning_routes, "save_learning_result", lambda *args: {})
+    monkeypatch.setattr(learning_routes, "dismissed_learning_urls", lambda *args: set())
+    monkeypatch.setattr(
+        learning_routes,
+        "learning_bookmarks",
+        lambda engine, identity, items: [{**item, "saved": False} for item in items],
+    )
 
     with TestClient(main.create_app(research_settings())) as client:
         response = client.post(
@@ -248,7 +259,7 @@ def test_automatic_learning_forwards_bounded_pagination(monkeypatch, local_heade
         calls.append((page, page_size))
         return {"status": "waiting", "result": None, "new_count": 0}
 
-    monkeypatch.setattr(main, "read_refresh", read)
+    monkeypatch.setattr(learning_routes, "read_refresh", read)
     with TestClient(main.create_app(research_settings())) as client:
         response = client.get(
             "/v1/learning-resources/automatic?page=2&page_size=3",
@@ -264,7 +275,9 @@ def test_automatic_learning_forwards_bounded_pagination(monkeypatch, local_heade
 
 
 @pytest.mark.parametrize("candidate_origin", ["recent", "automatic", "stale", "missing"])
-def test_readme_preview_only_opens_current_candidates(monkeypatch, local_headers, candidate_origin):
+def test_readme_preview_only_opens_current_candidates(
+    learning_cooldowns, monkeypatch, local_headers, candidate_origin
+):
     role = uuid4()
     repository = "example/fastapi-guide"
     result = {
@@ -275,14 +288,14 @@ def test_readme_preview_only_opens_current_candidates(monkeypatch, local_headers
         "items": [{"title": repository}],
     }
     calls = []
-    monkeypatch.setattr(main, "get_role_preparation_context", lambda *_: context())
+    monkeypatch.setattr(learning_routes, "get_role_preparation_context", lambda *_: context())
     monkeypatch.setattr(
-        main,
+        learning_routes,
         "latest_learning_results",
         lambda *_: {"FastAPI": result} if candidate_origin == "recent" else {},
     )
     monkeypatch.setattr(
-        main,
+        learning_routes,
         "read_refresh",
         lambda *_: {"result": result if candidate_origin in {"automatic", "stale"} else None},
     )
@@ -296,7 +309,7 @@ def test_readme_preview_only_opens_current_candidates(monkeypatch, local_headers
             "source_url": f"https://github.com/{name}/blob/main/README.md",
         }
 
-    monkeypatch.setattr(main, "read_learning_preview", preview)
+    monkeypatch.setattr(learning_routes, "read_learning_preview", preview)
     with TestClient(main.create_app(research_settings())) as client:
         path = "/v1/learning-resources/preview"
         data = {"role_id": str(role), "topic": "FastAPI", "repository": repository}
@@ -338,13 +351,15 @@ def test_readme_preview_only_opens_current_candidates(monkeypatch, local_headers
         ("learning_readme_too_large", 422),
     ],
 )
-def test_provider_failures_are_classified_and_safe(monkeypatch, local_headers, code, status):
-    monkeypatch.setattr(main, "get_role_preparation_context", lambda *args: context())
+def test_provider_failures_are_classified_and_safe(
+    learning_cooldowns, monkeypatch, local_headers, code, status
+):
+    monkeypatch.setattr(learning_routes, "get_role_preparation_context", lambda *args: context())
 
     def fail(topic):
         raise LearningDiscoveryError(code)
 
-    monkeypatch.setattr(main, "search_learning_repositories", fail)
+    monkeypatch.setattr(learning_routes, "search_learning_repositories", fail)
     with TestClient(main.create_app(research_settings())) as client:
         response = client.post(
             "/v1/learning-resources/discover", json={"role_id": str(uuid4())}, headers=local_headers
@@ -356,13 +371,13 @@ def test_provider_failures_are_classified_and_safe(monkeypatch, local_headers, c
 
 def test_missing_context_never_calls_provider(monkeypatch, local_headers):
     monkeypatch.setattr(
-        main, "search_learning_repositories", lambda _: pytest.fail("provider reached")
+        learning_routes, "search_learning_repositories", lambda _: pytest.fail("provider reached")
     )
 
     def missing(*args):
         raise PreparationError("profile_not_found")
 
-    monkeypatch.setattr(main, "get_role_preparation_context", missing)
+    monkeypatch.setattr(learning_routes, "get_role_preparation_context", missing)
     with TestClient(main.create_app(research_settings())) as client:
         response = client.post(
             "/v1/learning-resources/discover", json={"role_id": str(uuid4())}, headers=local_headers
@@ -372,7 +387,7 @@ def test_missing_context_never_calls_provider(monkeypatch, local_headers):
 
 @pytest.mark.integration
 def test_refresh_learning_route_re_searches_and_persists(
-    db, monkeypatch, local_headers, authenticate_as
+    learning_cooldowns, db, monkeypatch, local_headers, authenticate_as
 ):
     from cr_core.learning_refresh import refresh_learning_now
     from cr_core.profile import ReplaceProfile, replace_profile
@@ -442,7 +457,7 @@ def test_refresh_learning_route_re_searches_and_persists(
 
 @pytest.mark.integration
 def test_dismissed_learning_resources_stay_hidden_across_reads(
-    db, monkeypatch, local_headers, authenticate_as
+    learning_cooldowns, db, monkeypatch, local_headers, authenticate_as
 ):
     from cr_core.profile import ReplaceProfile, replace_profile
     from cr_core.roles import SaveRole, save_role
@@ -490,7 +505,7 @@ def test_dismissed_learning_resources_stay_hidden_across_reads(
             ],
         }
 
-    monkeypatch.setattr(main, "search_learning_repositories", search)
+    monkeypatch.setattr(learning_routes, "search_learning_repositories", search)
     monkeypatch.setattr("cr_core.learning_refresh.search_learning_repositories", search)
     settings = research_settings(
         database_url=db.app.url.render_as_string(hide_password=False),
@@ -524,6 +539,7 @@ def test_dismissed_learning_resources_stay_hidden_across_reads(
             learning_updates={"enabled": True, "notify_new": True},
         ),
     )
+    learning_cooldowns.clear()  # Advance past the previous search window.
     with TestClient(main.create_app(settings)) as client:
         refresh = client.post("/v1/learning-resources/refresh", headers=headers)
         assert refresh.status_code == 200
@@ -538,7 +554,9 @@ def test_dismissed_learning_resources_stay_hidden_across_reads(
 
 
 @pytest.mark.integration
-def test_real_role_profile_context_is_owner_scoped(db, monkeypatch, local_headers, authenticate_as):
+def test_real_role_profile_context_is_owner_scoped(
+    learning_cooldowns, db, monkeypatch, local_headers, authenticate_as
+):
     from cr_core.profile import ReplaceProfile, replace_profile
     from cr_core.roles import SaveRole, save_role
     from cr_core.saved_resources import SaveResource, remove_resource, save_resource
@@ -581,7 +599,7 @@ def test_real_role_profile_context_is_owner_scoped(db, monkeypatch, local_header
     calls = []
     previews = []
     monkeypatch.setattr(
-        main,
+        learning_routes,
         "search_learning_repositories",
         lambda topic: (
             calls.append(topic)
@@ -613,7 +631,7 @@ def test_real_role_profile_context_is_owner_scoped(db, monkeypatch, local_header
             "source_url": f"https://github.com/{repository}/blob/main/README.md",
         }
 
-    monkeypatch.setattr(main, "read_learning_preview", preview)
+    monkeypatch.setattr(learning_routes, "read_learning_preview", preview)
     for identity, expected_status in ((owner, 200), (other, 404), (db.b.context, 404)):
         settings = research_settings(
             database_url=db.app.url.render_as_string(hide_password=False),
@@ -653,6 +671,10 @@ def test_real_role_profile_context_is_owner_scoped(db, monkeypatch, local_header
                     (saved_url, True),
                     (foreign_url, False),
                 ]
+                saved_item, unsaved_item = response.json()["items"]
+                assert UUID(saved_item["saved_resource_id"])
+                assert saved_item["source_version_id"] is None
+                assert "saved_resource_id" not in unsaved_item
                 assert response.headers["cache-control"] == "private, no-store"
             preview_response = client.post(
                 "/v1/learning-resources/preview",
@@ -666,3 +688,45 @@ def test_real_role_profile_context_is_owner_scoped(db, monkeypatch, local_header
             assert preview_response.status_code == expected_status
     assert calls == ["FastAPI"]
     assert previews == ["example/saved"]
+
+
+@pytest.mark.integration
+def test_learning_search_quota_is_per_owner_and_shared_across_api_instances(
+    db, monkeypatch, local_headers, authenticate_as
+):
+    import redis
+    from cr_api.rate_limit import hashed_key
+
+    redis_url = os.getenv("AUTH_TEST_REDIS_URL")
+    if not redis_url:
+        pytest.skip("AUTH_TEST_REDIS_URL must point to an isolated Redis instance")
+    owner, other = new_identity(db), new_identity(db)
+    keys = [
+        hashed_key("cr:rate-limit:learning:search", f"{item.workspace_id}:{item.actor_id}")
+        for item in (owner, other)
+    ]
+    monkeypatch.setattr(learning_routes, "get_role_preparation_context", lambda *_: context())
+    monkeypatch.setattr(learning_routes, "save_learning_result", lambda *_: None)
+    calls = []
+
+    def search(topic):
+        calls.append(topic)
+        return {"provider": "github-public-repositories", "topic": topic, "items": []}
+
+    monkeypatch.setattr(learning_routes, "search_learning_repositories", search)
+    settings = research_settings(redis_url=redis_url)
+    apps = [main.create_app(settings), main.create_app(settings)]
+    path = "/v1/learning-resources/discover"
+    payload = {"role_id": str(uuid4()), "topic": "FastAPI"}
+    with redis.Redis.from_url(redis_url) as cleanup:
+        try:
+            with TestClient(apps[0]) as first, TestClient(apps[1]) as second:
+                headers = {**local_headers, **authenticate_as(owner)}
+                assert first.post(path, json=payload, headers=headers).status_code == 200
+                limited = second.post(path, json=payload, headers=headers)
+                assert limited.status_code == 429 and 1 <= int(limited.headers["Retry-After"]) <= 10
+                authenticate_as(other)
+                assert second.post(path, json=payload, headers=headers).status_code == 200
+                assert calls == ["FastAPI", "FastAPI"]
+        finally:
+            cleanup.delete(*keys)

@@ -12,11 +12,11 @@ export const FOCUS_RING =
 export const HAIRLINE = "border-slate-900/[0.08]";
 
 export const ROW =
-  "flex items-start justify-between gap-6 rounded-[6px] border-b border-slate-900/[0.08] px-2 py-4 -mx-2 transition-colors hover:bg-[#f8fafc]";
+  "flex flex-col items-stretch justify-between gap-3 rounded-[6px] md:flex-row md:items-start md:gap-6 border-b border-slate-900/[0.08] px-2 py-4 -mx-2 transition-colors hover:bg-[#f8fafc]";
 export const ROW_TITLE = "text-[14.5px] font-semibold text-[#0f172a] [overflow-wrap:anywhere]";
 export const ROW_DESC = "mt-1 text-[13px] leading-[1.5] text-[#475569] [overflow-wrap:anywhere]";
 export const ROW_META = "mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-[#64748b]";
-export const ROW_ACTIONS = "flex shrink-0 items-center gap-1.5 pt-0.5";
+export const ROW_ACTIONS = "flex flex-wrap items-center gap-1.5 pt-0.5 md:shrink-0";
 
 export const TAG =
   "inline-flex h-5 shrink-0 items-center rounded-[5px] px-[7px] text-[11.5px] font-medium whitespace-nowrap";

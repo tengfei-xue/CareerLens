@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 import pytest
-from cr_api import main
+from cr_api import learning_routes, main
 from cr_core import learning_publication
 from cr_core.learning_discovery import LearningDiscoveryError
 from cr_core.preparation_execution import _select_sources
@@ -179,6 +179,18 @@ def test_published_candidate_is_pinned_and_selectable_for_the_role(db, monkeypat
     result = learning_publication.publish_candidate_document(db.app, identity, objects, REPOSITORY)
     assert acquired == [(RAW_URL, 1)]
     assert not result.reused
+    for rid, revision in ((uuid4(), 1), (resource_id, 2)):
+        with pytest.raises(SavedResourceError, match="revision_conflict"):
+            bind_saved_source(
+                db.app,
+                identity,
+                f"https://github.com/{REPOSITORY}",
+                result.source_id,
+                result.source_version_id,
+                resource_id=rid,
+                expected_revision=revision,
+            )
+    assert get_saved_resource(db.app, identity, resource_id)["source_version_id"] is None
     bind_saved_source(
         db.app,
         identity,
@@ -301,7 +313,7 @@ def test_pinned_candidate_url_passes_the_model_url_contract(db):
 
 
 def test_publish_endpoint_guards_candidate_membership_and_binds_the_bookmark(
-    monkeypatch, local_headers
+    monkeypatch, local_headers, learning_cooldowns
 ):
     role = uuid4()
     context = {
@@ -325,29 +337,28 @@ def test_publish_endpoint_guards_candidate_membership_and_binds_the_bookmark(
         published.append((identity.actor_id, repository))
         return result
 
-    monkeypatch.setattr(main, "get_role_preparation_context", lambda *_: context)
+    monkeypatch.setattr(learning_routes, "get_role_preparation_context", lambda *_: context)
     monkeypatch.setattr(
-        main,
+        learning_routes,
         "latest_learning_results",
         lambda *_: {"Spring": {"items": [{"title": REPOSITORY}]}},
     )
-    monkeypatch.setattr(main, "read_refresh", lambda *_: {"result": None})
+    monkeypatch.setattr(learning_routes, "read_refresh", lambda *_: {"result": None})
     monkeypatch.setattr(learning_publication, "publish_candidate_document", publish, raising=False)
-    monkeypatch.setattr(
-        main,
-        "bind_saved_source",
-        lambda engine, identity, url, sid, vid: bound.append((url, sid, vid)),
-    )
+    row = {
+        "id": uuid4(),
+        "url": f"https://github.com/{REPOSITORY}",
+        "revision": 1,
+        "source_version_id": None,
+    }
+    monkeypatch.setattr(learning_routes, "saved_resource_for_url", lambda *_: dict(row))
 
-    # A frozen clock makes the 2s throttle window deterministic across slow machines.
-    class FrozenTime:
-        now = 1000.0
+    def bind(engine, identity, url, sid, vid, *, resource_id, expected_revision):
+        assert (resource_id, expected_revision) == (row["id"], 1)
+        bound.append((url, sid, vid))
+        return {**row, "source_id": sid, "source_version_id": vid}
 
-        @staticmethod
-        def monotonic():
-            return FrozenTime.now
-
-    monkeypatch.setattr(main, "time", FrozenTime)
+    monkeypatch.setattr(learning_routes, "bind_saved_source", bind)
     app = main.create_app(research_settings())
     payload = {"role_id": str(role), "topic": "Spring", "repository": REPOSITORY}
     with TestClient(app) as client:
@@ -388,9 +399,9 @@ def test_saved_resource_publish_endpoint_rejects_non_github_links(monkeypatch, l
     resource_id = uuid4()
 
     def missing(engine, identity, resource_id):
-        raise SavedResourceError("saved_resource_not_found")
+        return None
 
-    monkeypatch.setattr(main, "get_saved_resource", missing)
+    monkeypatch.setattr(learning_routes, "get_saved_resource", missing)
     with TestClient(main.create_app(research_settings())) as client:
         path = f"/v1/saved-resources/{resource_id}/publish"
         assert (
@@ -401,9 +412,17 @@ def test_saved_resource_publish_endpoint_rejects_non_github_links(monkeypatch, l
         )
         response = client.post(path, headers=local_headers)
         assert response.status_code == 404
+        monkeypatch.setattr(
+            learning_routes,
+            "get_saved_resource",
+            lambda *_: {"url": "https://example.invalid/guide"},
+        )
+        assert client.post(path, headers=local_headers).status_code == 422
 
 
-def test_saved_resource_publish_endpoint_publishes_a_saved_github_link(monkeypatch, local_headers):
+def test_saved_resource_publish_endpoint_publishes_a_saved_github_link(
+    monkeypatch, local_headers, learning_cooldowns
+):
     resource_id, source_id, version_id = uuid4(), uuid4(), uuid4()
     row = {
         "id": str(resource_id),
@@ -422,15 +441,28 @@ def test_saved_resource_publish_endpoint_publishes_a_saved_github_link(monkeypat
     result.source_version_id = version_id
     result.reused = False
 
-    monkeypatch.setattr(main, "get_saved_resource", lambda *_: dict(row))
+    monkeypatch.setattr(learning_routes, "get_saved_resource", lambda *_: dict(row))
     monkeypatch.setattr(
         learning_publication,
         "publish_candidate_document",
         lambda *args: published.append(args) or result,
     )
-    monkeypatch.setattr(main, "bind_saved_source", lambda *args: published.append(("bind",) + args))
+
+    def bind(*args, **kwargs):
+        published.append(("bind",) + args)
+        assert kwargs == {"resource_id": row["id"], "expected_revision": 1}
+        row.update(source_id=str(source_id), source_version_id=str(version_id), revision=2)
+        return dict(row)
+
+    monkeypatch.setattr(learning_routes, "bind_saved_source", bind)
     with TestClient(main.create_app(research_settings())) as client:
         response = client.post(f"/v1/saved-resources/{resource_id}/publish", headers=local_headers)
         assert response.status_code == 200
         assert published[0][3] == REPOSITORY
         assert published[1][3] == f"https://github.com/{REPOSITORY}"
+        assert response.json() == row
+        assert (
+            client.post(f"/v1/saved-resources/{resource_id}/publish", headers=local_headers).json()
+            == row
+        )
+        assert len(published) == 2

@@ -1,4 +1,5 @@
 import { API_CREDENTIALS, API_ORIGIN as ORIGIN } from "./api-credentials.ts";
+import { parseSavedResource, type SavedResource } from "./saved-resources-api.ts";
 import { sessionFetch } from "./session-fetch.ts";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REPOSITORY_URL = /^https:\/\/github\.com\/[A-Za-z0-9-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
@@ -14,7 +15,7 @@ export type LearningContext = {
   recent_results: LearningResults[];
   topic_reasons?: Record<string, LearningTopicReason>;
 };
-export type LearningResource = { title: string; url: string; description: string; language: string | null; updated_at: string; saved: boolean };
+export type LearningResource = { title: string; url: string; description: string; language: string | null; updated_at: string; saved: boolean; saved_resource_id?: string; source_version_id?: string | null };
 export type LearningPreview = { markdown: string; sourceUrl: string; contentKind: "original_readme" };
 export type LearningPagination = { page: number; page_size: number; total: number; total_pages: number };
 export type LearningResults = Omit<LearningContext, "topics" | "topic_reasons" | "recent_results"> & {
@@ -117,7 +118,17 @@ function parseResults(value: unknown, roleId: string): LearningResults {
         !text(item.description, 600) || !(item.language === null || text(item.language, 80)) ||
         !text(item.updated_at, 40) || !Number.isFinite(Date.parse(item.updated_at)) ||
         typeof item.saved !== "boolean") throw new Error("资料链接或内容无法识别");
-    return { title: item.title, url: item.url as string, description: item.description, language: item.language as string | null, updated_at: item.updated_at, saved: item.saved };
+    const result: LearningResource = { title: item.title, url: item.url as string, description: item.description,
+      language: item.language as string | null, updated_at: item.updated_at, saved: item.saved };
+    if (item.saved_resource_id !== undefined || item.source_version_id !== undefined) {
+      if (!item.saved || typeof item.saved_resource_id !== "string" || !UUID.test(item.saved_resource_id) ||
+          !(item.source_version_id === null || typeof item.source_version_id === "string" && UUID.test(item.source_version_id))) {
+        throw new Error("收藏与资料版本不一致");
+      }
+      result.saved_resource_id = item.saved_resource_id;
+      result.source_version_id = item.source_version_id;
+    }
+    return result;
   });
   if (new Set(items.map((item) => item.url.toLowerCase())).size !== items.length) throw new Error("资料结果重复");
   const pagination = paginationOf(row);
@@ -158,22 +169,45 @@ export async function refreshLearningResources(
   topic?: string,
 ): Promise<AutomaticLearningResponse> {
   if (!Number.isSafeInteger(page) || page < 1) throw new Error("资料页码无效");
-  const selected = roleId && topic
-    ? `&role_id=${encodeURIComponent(roleId)}&topic=${encodeURIComponent(topic)}`
-    : "";
-  return parseAutomatic(await request(
+  if (roleId !== undefined && !UUID.test(roleId)) throw new Error("岗位编号无效");
+  if (topic !== undefined && (!text(topic, 32) || !topic.trim())) throw new Error("学习方向无效");
+  const selected = (roleId ? `&role_id=${encodeURIComponent(roleId)}` : "") +
+    (topic ? `&topic=${encodeURIComponent(topic)}` : "");
+  const response = parseAutomatic(await request(
     `/v1/learning-resources/refresh?page=${page}&page_size=8${selected}`,
     signal,
     undefined,
     "POST",
   ));
+  if (response.result && (roleId && response.result.role_id !== roleId || topic && response.result.topic !== topic)) {
+    throw new Error("刷新结果与所选岗位或方向不一致");
+  }
+  return response;
 }
 
 export type PublishedLearningResource = { repository: string; source_id: string; source_version_id: string; reused: boolean };
 
-export async function publishSavedResource(resourceId: string, signal?: AbortSignal): Promise<void> {
+export function canPublishSavedLink(url: string | null): boolean {
+  return !!url && learningUrl(url.replace(/\/$/, ""));
+}
+
+export async function publishSavedResource(resourceId: string, signal?: AbortSignal): Promise<SavedResource> {
   if (!UUID.test(resourceId)) throw new Error("收藏编号无效");
-  await request("/v1/saved-resources/" + resourceId + "/publish", signal, {});
+  const row = parseSavedResource(await request("/v1/saved-resources/" + resourceId + "/publish", signal, undefined, "POST"));
+  if (row.id !== resourceId || !row.source_id || !row.source_version_id || !canPublishSavedLink(row.url)) {
+    throw new Error("资料引用版本未保存");
+  }
+  return row;
+}
+
+export function publicationError(cause: unknown): string {
+  if (cause instanceof LearningApiError) {
+    if (cause.code === "LEARNING_README_MISSING") return "仓库缺少可读取的 README.md，已保留链接。";
+    if (cause.code === "LEARNING_README_TOO_LARGE") return "README.md 超出大小限制，已保留链接。";
+    if (cause.status === 429) return "操作频繁，请稍后再生成引用版本。";
+    if (cause.status === 409 || cause.code === "SAVED_RESOURCE_NOT_FOUND") return "收藏已变化，请刷新资料列表。";
+  }
+  return "暂时无法生成引用版本，请稍后重试。";
 }
 
 export async function publishLearningResource(roleId: string, topic: string, repository: string, signal?: AbortSignal): Promise<PublishedLearningResource> {
@@ -267,13 +301,25 @@ export function learningResultsMatchContext(
   return Boolean(result && context && result.role_id === context.role_id &&
     result.role_revision === context.role_revision &&
     result.profile_revision === context.profile_revision &&
-    result.topic === topic);
+    context.topics.includes(topic) && result.topic === topic);
 }
+
+export function latestLearningResults(context: LearningContext, automatic?: LearningResults | null): LearningResults[] {
+  const results = new Map(context.recent_results.map((result) => [result.topic, result]));
+  if (automatic && learningResultsMatchContext(automatic, context, automatic.topic)) {
+    const current = results.get(automatic.topic);
+    if (!current || Date.parse(automatic.checked_at) > Date.parse(current.checked_at)) {
+      results.set(automatic.topic, automatic);
+    }
+  }
+  return [...results.values()];
+}
+
 export function learningErrorMessage(cause: unknown): string {
   if (cause instanceof LearningApiError) {
     if (cause.code === "LEARNING_SEARCH_BUSY") return "正在查找资料，请稍候片刻再刷新。";
     if (cause.status === 429) return "刚刚已查找过资料，请约 10 秒后再试。";
-    if (cause.code === "LEARNING_PROFILE_MISSING") return "请先完善并保存个人背景，再查找资料。";
+    if (cause.code === "LEARNING_PROFILE_MISSING" || cause.code === "PROFILE_NOT_FOUND") return "请先完善并保存个人背景，再查找资料。";
     if (cause.code === "LEARNING_ROLE_MISSING") return "请先在「目标岗位」添加一个岗位，再查找资料。";
     if (cause.code === "LEARNING_TOPIC_MISSING") return "目标岗位里还没有识别到可检索的技术方向，请补充岗位要求后再查找。";
     if (cause.code === "LEARNING_CONTEXT_MISSING") return "当前岗位暂不具备资料检索条件，请检查个人背景和岗位要求。";

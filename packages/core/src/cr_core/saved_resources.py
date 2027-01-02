@@ -339,8 +339,16 @@ def attach_saved_file(
         if row is not None and row.removed_at is not None:
             raise SavedResourceError("saved_resource_not_found")
         revision = row.revision if row else 0
-        if row is not None and row.file_name is None and (row.url is not None or row.note):
-            raise SavedResourceError("saved_resource_file_target_invalid")
+        if row is not None:
+            if row.file_name is None and (row.url is not None or row.note):
+                raise SavedResourceError("saved_resource_file_target_invalid")
+            # Replacing a deleted attachment must preserve any separately saved link and binding.
+            fields.update(
+                url=row.url,
+                origin=row.origin,
+                source_id=row.source_id,
+                source_version_id=row.source_version_id,
+            )
         if (
             row is not None
             and expected_revision == revision - 1
@@ -357,7 +365,7 @@ def attach_saved_file(
             raise SavedResourceError("saved_resource_revision_conflict")
         if revision >= 100000:
             raise SavedResourceError("saved_resource_revision_limit")
-        if row is not None and row.file_bytes is not None:
+        if row is not None and row.file_name is not None and row.file_deleted_at is None:
             raise SavedResourceError("saved_resource_file_already_attached")
         if row is None:
             row = SavedResource(
@@ -414,6 +422,8 @@ def delete_saved_file(
             raise SavedResourceError("saved_resource_revision_conflict")
         if row.file_deleted_at is not None:
             raise SavedResourceError("saved_resource_file_not_found")
+        if row.revision >= 100000:
+            raise SavedResourceError("saved_resource_revision_limit")
         row.file_bytes = None
         row.file_deleted_at = func.now()
         row.revision += 1
@@ -421,24 +431,41 @@ def delete_saved_file(
         session.flush()
 
 
-def active_saved_urls(engine, identity: WorkspaceContext, urls: list[str]) -> set[str]:
-    if not urls:
+def saved_source_versions(engine, identity: WorkspaceContext, versions: set[UUID]) -> set[UUID]:
+    if not versions:
         return set()
     with workspace_session(engine, identity, read_only=True) as session:
         return set(
             session.scalars(
-                select(SavedResource.url).where(
+                select(SavedResource.source_version_id).where(
                     *_owned(identity),
                     SavedResource.removed_at.is_(None),
-                    SavedResource.url.in_(urls),
+                    SavedResource.source_version_id.in_(versions),
                 )
             )
         )
 
 
+def saved_resource_for_url(engine, identity: WorkspaceContext, url: str) -> dict | None:
+    with workspace_session(engine, identity, read_only=True) as session:
+        row = session.scalar(
+            select(SavedResource).where(
+                *_owned(identity), SavedResource.removed_at.is_(None), SavedResource.url == url
+            )
+        )
+        return _view(row) if row else None
+
+
 def bind_saved_source(
-    engine, identity: WorkspaceContext, url: str, source_id: UUID, source_version_id: UUID
-) -> None:
+    engine,
+    identity: WorkspaceContext,
+    url: str,
+    source_id: UUID,
+    source_version_id: UUID,
+    *,
+    resource_id: UUID | None = None,
+    expected_revision: int | None = None,
+) -> dict:
     """Attach a published version to an existing link-only bookmark, once, without rebinding."""
     with workspace_session(engine, identity) as session:
         _lock(session, identity)
@@ -461,8 +488,12 @@ def bind_saved_source(
         )
         if row is None:
             raise SavedResourceError("saved_resource_not_found")
+        if resource_id is not None and resource_id != row.id:
+            raise SavedResourceError("saved_resource_revision_conflict")
         if (row.source_id, row.source_version_id) == (source_id, source_version_id):
-            return
+            return _view(row)
+        if expected_revision is not None and expected_revision != row.revision:
+            raise SavedResourceError("saved_resource_revision_conflict")
         if row.source_id is not None or row.source_version_id is not None:
             raise SavedResourceError("saved_resource_source_immutable")
         if row.revision >= 100000:
@@ -472,6 +503,7 @@ def bind_saved_source(
         row.revision += 1
         row.updated_at = func.now()
         session.flush()
+        return _view(row)
 
 
 def _lock(session, identity):
@@ -494,8 +526,13 @@ def save_resource(
             raise SavedResourceError("saved_resource_not_found")
         if request.url is None and not request.note and not (row and row.file_name):
             raise SavedResourceError("saved_resource_content_required")
-        if row is not None and row.file_name is not None and request.url is not None:
-            raise SavedResourceError("saved_resource_file_target_invalid")
+        if row is not None:
+            if "origin" not in request.model_fields_set:
+                content["origin"] = row.origin
+            if row.source_id is not None and row.url != request.url:
+                raise SavedResourceError("saved_resource_source_immutable")
+            if row.file_name is not None and row.url is None and request.url is not None:
+                raise SavedResourceError("saved_resource_file_target_invalid")
         revision = row.revision if row else 0
         if (
             row is not None
@@ -584,9 +621,19 @@ def create_saved_resource(
     fields = request.model_dump(exclude={"expected_revision"})
     with workspace_session(engine, identity) as session:
         _lock(session, identity)
-        if session.scalar(
-            select(SavedResource.id).where(*_owned(identity), SavedResource.id == resource_id)
-        ):
+        existing = session.scalar(
+            select(SavedResource).where(*_owned(identity), SavedResource.id == resource_id)
+        )
+        if existing is not None:
+            if (
+                existing.removed_at is None
+                and existing.revision == 1
+                and all(getattr(existing, key) == value for key, value in fields.items())
+                and existing.file_name == file_name
+                and existing.file_content_type == content_type
+                and existing.file_sha256 == file_fields.get("file_sha256")
+            ):
+                return _view(existing)
             raise SavedResourceError("saved_resource_revision_conflict")
         if request.source_version_id is not None and not session.scalar(
             select(SourceVersion.id).where(
@@ -620,50 +667,54 @@ def create_saved_resource(
 def remove_resource(
     engine, identity: WorkspaceContext, resource_id: UUID, expected_revision: int
 ) -> None:
-    with workspace_session(engine, identity) as session:
-        _lock(session, identity)
-        row = session.scalar(
-            select(SavedResource).where(*_owned(identity), SavedResource.id == resource_id)
-        )
-        if row is None:
-            raise SavedResourceError("saved_resource_not_found")
-        if row.removed_at is not None and row.revision == expected_revision + 1:
-            return
-        if row.removed_at is not None or row.revision != expected_revision:
-            raise SavedResourceError("saved_resource_revision_conflict")
-        if row.file_name is not None and row.file_deleted_at is None:
-            raise SavedResourceError("saved_resource_file_must_be_deleted_first")
-        row.removed_at = func.now()
-        row.updated_at = func.now()
-        row.revision += 1
-        session.flush()
+    delete_saved_resources(engine, identity, [resource_id], expected_revision)
+
+
+class SavedResourceRemoval(BaseModel):
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+    id: UUID
+    revision: StrictInt = Field(ge=0, le=100000)
+    delete_file: bool = Field(default=False, strict=True)
 
 
 def delete_saved_resources(
     engine, identity: WorkspaceContext, resource_ids: list[UUID], expected_revision: int
 ) -> int:
-    """Remove several bookmarks in one revision, refusing rows that still hold a file."""
-    if not 1 <= len(resource_ids) <= 100:
-        raise SavedResourceError("saved_resource_filter_invalid")
-    if len(set(resource_ids)) != len(resource_ids):
+    return remove_saved_selection(
+        engine,
+        identity,
+        [SavedResourceRemoval(id=item, revision=expected_revision) for item in resource_ids],
+    )
+
+
+def remove_saved_selection(
+    engine, identity: WorkspaceContext, items: list[SavedResourceRemoval]
+) -> int:
+    """Validate the whole owner-scoped selection before removing any attachment or bookmark."""
+    expected = {item.id: item for item in items}
+    if not 1 <= len(items) <= 100 or len(expected) != len(items):
         raise SavedResourceError("saved_resource_filter_invalid")
     with workspace_session(engine, identity) as session:
         _lock(session, identity)
         rows = session.scalars(
-            select(SavedResource).where(*_owned(identity), SavedResource.id.in_(resource_ids))
+            select(SavedResource).where(*_owned(identity), SavedResource.id.in_(expected))
         ).all()
-        if len(rows) != len(resource_ids):
+        if len(rows) != len(expected):
             raise SavedResourceError("saved_resource_not_found")
         for row in rows:
-            if row.removed_at is not None and row.revision == expected_revision + 1:
+            item = expected[row.id]
+            if row.removed_at is not None and row.revision == item.revision + 1:
                 continue
-            if row.removed_at is not None or row.revision != expected_revision:
+            if row.removed_at is not None or row.revision != item.revision:
                 raise SavedResourceError("saved_resource_revision_conflict")
-            if row.file_name is not None and row.file_deleted_at is None:
+            if row.file_name is not None and row.file_deleted_at is None and not item.delete_file:
                 raise SavedResourceError("saved_resource_file_must_be_deleted_first")
         for row in rows:
-            if row.removed_at is not None and row.revision == expected_revision + 1:
+            if row.removed_at is not None:
                 continue
+            if row.file_name is not None and row.file_deleted_at is None:
+                row.file_bytes = None
+                row.file_deleted_at = func.now()
             row.removed_at = func.now()
             row.updated_at = func.now()
             row.revision += 1

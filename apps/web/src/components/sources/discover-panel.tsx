@@ -5,11 +5,12 @@ import { ExternalLink, RefreshCw, Search } from "lucide-react";
 import { fetchRoles, type RoleRecord } from "../../lib/roles-api";
 import {
   discoverLearningResources, fetchAutomaticLearningResources, fetchLearningContext, fetchLearningPreview,
-  learningErrorMessage, learningResultsMatchContext, LearningApiError, refreshLearningResources, setLearningResourceDismissed,
+  learningErrorMessage, learningResultsMatchContext, latestLearningResults, LearningApiError, refreshLearningResources, setLearningResourceDismissed,
   type AutomaticLearningResponse, type LearningContext, type LearningPagination, type LearningPreview, type LearningResults,
 } from "../../lib/learning-resources-api";
-import { ResourceApiError, resourceErrorMessage, saveResource } from "../../lib/saved-resources-api";
+import { ResourceApiError, resourceErrorMessage, saveResource, type SavedResource } from "../../lib/saved-resources-api";
 import { cn } from "../ui/lib/utils";
+import { usePublication } from "./use-publication";
 import ReviewedSnapshot from "./reviewed-snapshot";
 import SourcesDrawer from "./sources-dialog";
 import SourcesMarkdown from "./sources-markdown";
@@ -22,6 +23,7 @@ import {
 
 type Row = {
   url: string; title: string; description: string; language: string | null; updatedAt: string; saved: boolean;
+  bookmark?: Pick<SavedResource, "id" | "url" | "source_version_id">;
   roleId: string; roleLabel: string; topic: string; checkedAt: string;
 };
 type ResultSet = { role: RoleRecord; result: LearningResults };
@@ -71,7 +73,6 @@ export default function DiscoverPanel({ requestedGap = "" }: { requestedGap?: st
   const [rolesError, setRolesError] = useState("");
   const [contexts, setContexts] = useState<Record<string, LearningContext>>({});
   const [automatic, setAutomatic] = useState<AutomaticLearningResponse | null>(null);
-  const [fresh, setFresh] = useState<Record<string, ResultSet>>({});
   const [loading, setLoading] = useState(true);
   const [contextNote, setContextNote] = useState("");
   const [topic, setTopic] = useState("");
@@ -80,12 +81,21 @@ export default function DiscoverPanel({ requestedGap = "" }: { requestedGap?: st
   const [saving, setSaving] = useState<string | null>(null);
   const [dismissing, setDismissing] = useState<string | null>(null);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
-  const [savedUrls, setSavedUrls] = useState<ReadonlySet<string>>(() => new Set());
+  const [bookmarks, setBookmarks] = useState<ReadonlyMap<string, SavedResource | null>>(() => new Map());
+  const { publicationAction } = usePublication((saved) => {
+    if (saved.url) markSaved(saved.url, saved);
+  });
   const [unreadable, setUnreadable] = useState<ReadonlySet<string>>(() => new Set());
   const [preview, setPreview] = useState<PreviewState | null>(null);
   const [reload, setReload] = useState(0);
-  const busy = useRef(false);
+  const searchController = useRef<AbortController | null>(null);
+  const appliedGap = useRef("");
   const previewController = useRef<AbortController | null>(null);
+
+  useEffect(() => () => {
+    searchController.current?.abort();
+    previewController.current?.abort();
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -94,7 +104,7 @@ export default function DiscoverPanel({ requestedGap = "" }: { requestedGap?: st
       if (!active) return;
       setRoles(items);
       if (roleId && !items.some((item) => item.id === roleId)) setRoleId("");
-    }).catch(() => { if (active) { setRoles(null); setRolesError("暂时无法读取目标岗位，请重试。"); } });
+    }).catch(() => { if (active) { setRoles(null); setLoading(false); setRolesError("暂时无法读取目标岗位，请重试。"); } });
     return () => { active = false; };
     // 岗位列表只在重新读取时刷新；roleId 只用于校验，不作为依赖避免循环。
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -110,18 +120,28 @@ export default function DiscoverPanel({ requestedGap = "" }: { requestedGap?: st
     if (!scopedRoles.length) { setContexts({}); setContextNote(""); setLoading(false); return; }
     const controller = new AbortController();
     setLoading(true); setContextNote("");
-    void Promise.allSettled(scopedRoles.map((role) => fetchLearningContext(role.id, controller.signal))).then((results) => {
-      if (controller.signal.aborted) return;
+    async function loadContexts() {
       const next: Record<string, LearningContext> = {};
       let failed = 0;
-      results.forEach((entry, index) => {
-        if (entry.status === "fulfilled") next[scopedRoles[index]!.id] = entry.value;
-        else failed += 1;
-      });
+      // Limit parallel requests when a workspace has many active roles.
+      for (let start = 0; start < scopedRoles.length; start += 4) {
+        const batch = scopedRoles.slice(start, start + 4);
+        const results = await Promise.allSettled(batch.map((role) => fetchLearningContext(role.id, controller.signal)));
+        if (controller.signal.aborted) return;
+        for (const entry of results) {
+          if (entry.status === "fulfilled") next[entry.value.role_id] = entry.value;
+          else if (entry.reason instanceof LearningApiError && entry.reason.code === "PROFILE_NOT_FOUND") {
+            setContexts({});
+            setContextNote(learningErrorMessage(entry.reason));
+            return;
+          } else failed += 1;
+        }
+      }
       setContexts(next);
       if (failed === scopedRoles.length) setContextNote("暂时无法读取这些岗位的准备方向，请重试。");
       else if (failed > 0) setContextNote(`有 ${failed} 个岗位的准备方向暂时无法读取，已显示其余岗位的资料。`);
-    }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    }
+    void loadContexts().finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [roles, scopedRoles, reload]);
 
@@ -145,35 +165,19 @@ export default function DiscoverPanel({ requestedGap = "" }: { requestedGap?: st
 
   /* 从报告页带过来的 gap：命中某个准备方向时预选它，命中不了就保持「全部方向」。 */
   useEffect(() => {
-    if (!requestedGap || !topics.length) return;
+    if (!requestedGap || !topics.length || appliedGap.current === requestedGap) return;
+    appliedGap.current = requestedGap;
     const hit = topics.find((value) => requestedGap.toLowerCase().includes(value.toLowerCase()));
     if (hit) setTopic(hit);
   }, [topics, requestedGap]);
 
-  const resultSets = useMemo<ResultSet[]>(() => {
-    const map = new Map<string, ResultSet>();
-    for (const role of scopedRoles) {
-      const context = contexts[role.id];
-      if (!context) continue;
-      for (const result of context.recent_results) map.set(`${role.id}|${result.topic}`, { role, result });
-      const auto = automatic?.result ?? null;
-      if (auto && learningResultsMatchContext(auto, context, auto.topic)) {
-        const key = `${role.id}|${auto.topic}`;
-        const existing = map.get(key);
-        if (!existing || Date.parse(auto.checked_at) > Date.parse(existing.result.checked_at)) map.set(key, { role, result: auto });
-      }
-    }
-    for (const [key, value] of Object.entries(fresh)) {
-      const context = contexts[value.role.id];
-      if (context && learningResultsMatchContext(value.result, context, value.result.topic)) map.set(key, value);
-    }
-    return [...map.values()];
-  }, [scopedRoles, contexts, automatic, fresh]);
-
-  const scopedSets = useMemo(
-    () => resultSets.filter((set) => (!roleId || set.role.id === roleId) && (!topic || set.result.topic === topic)),
-    [resultSets, roleId, topic],
-  );
+  const scopedSets = useMemo<ResultSet[]>(() => scopedRoles.flatMap((role) => {
+    const context = contexts[role.id];
+    if (!context) return [];
+    return latestLearningResults(context, automatic?.result)
+      .filter((result) => !topic || result.topic === topic)
+      .map((result) => ({ role, result }));
+  }), [scopedRoles, contexts, automatic, topic]);
 
   const rows = useMemo(() => {
     const seen = new Set<string>();
@@ -185,66 +189,80 @@ export default function DiscoverPanel({ requestedGap = "" }: { requestedGap?: st
         if (hidden.has(key) || seen.has(key)) continue;
         if (keyword && !`${item.title} ${item.description}`.toLowerCase().includes(keyword)) continue;
         seen.add(key);
+        const bookmark = bookmarks.get(item.url) ?? (item.saved_resource_id ? {
+          id: item.saved_resource_id, url: item.url, source_version_id: item.source_version_id ?? null,
+        } : undefined);
         list.push({
-          url: item.url, title: item.title, description: item.description, language: item.language,
-          updatedAt: item.updated_at, saved: item.saved || savedUrls.has(item.url), roleId: role.id, roleLabel: roleLabelOf(role),
+          bookmark, url: item.url, title: item.title, description: item.description, language: item.language,
+          updatedAt: item.updated_at, saved: item.saved || bookmarks.has(item.url), roleId: role.id, roleLabel: roleLabelOf(role),
           topic: result.topic, checkedAt: result.checked_at,
         });
       }
     }
     return list;
-  }, [scopedSets, hidden, query, savedUrls]);
+  }, [scopedSets, hidden, query, bookmarks]);
 
   useEffect(() => { setDiscoverCount(rows.length); }, [rows.length, setDiscoverCount]);
 
   const pagination: LearningPagination | undefined = scopedSets.length === 1 ? scopedSets[0]!.result.pagination : undefined;
   const singleSelection = Boolean(roleId && topic && contexts[roleId]);
 
-  /* 翻页读取当前岗位与方向的已存结果；刷新调用真实重新查找接口。
-     后端刷新针对账户当前目标岗位，界面据此同步岗位与方向，避免展示与检索范围不一致。 */
   async function refresh(page?: number) {
-    if (busy.current) return;
-    busy.current = true; setSearching(true);
+    if (searchController.current) return;
+    const controller = new AbortController();
+    searchController.current = controller;
+    setSearching(true);
     try {
+      let result: LearningResults;
       if (page !== undefined) {
-        if (!singleSelection) throw new Error("请选择具体岗位与方向后翻页。");
-        const role = (roles ?? []).find((item) => item.id === roleId);
-        if (!role) throw new Error("目标岗位不可读取，请重新选择。");
-        const result = await discoverLearningResources(role.id, topic, undefined, page);
-        setFresh((current) => ({ ...current, [`${role.id}|${topic}`]: { role, result } }));
+        const current = scopedSets[0];
+        if (!current || scopedSets.length !== 1) return;
+        result = await discoverLearningResources(current.role.id, current.result.topic, controller.signal, page);
       } else {
-        const response = await refreshLearningResources(
-          undefined,
-          1,
-          singleSelection ? roleId : undefined,
-          singleSelection ? topic : undefined,
-        );
-        setAutomatic(response);
-        if (response.result) {
-          const role = (roles ?? []).find((item) => item.id === response.result?.role_id);
-          setRoleId(response.result.role_id);
-          setTopic(response.result.topic);
-          if (role) {
-            /* 新搜索绑定的是最新岗位/背景版本。旧上下文会让结果被版本校验挡住，
-               因此先刷新上下文，再挂入真实新结果；读取失败时明确提示，不隐藏结果。 */
-            void fetchLearningContext(role.id).then((context) => {
-              setContexts((current) => ({ ...current, [role.id]: context }));
-              setFresh((current) => ({ ...current, [`${role.id}|${response.result!.topic}`]: { role, result: response.result! } }));
-            }).catch(() => showToast("资料已重新查找，但列表暂未更新，请点「重新读取」。"));
-          }
-          showToast("已重新查找最新公开资料");
-        } else {
-          showToast(response.status === "unavailable" ? "暂时没有查找到新资料，请稍后重试。" : "当前尚未启用公开资料检索。");
+        const response = await refreshLearningResources(controller.signal, 1, roleId || undefined, topic || undefined);
+        if (controller.signal.aborted) return;
+        if (!response.result) {
+          showToast(response.status === "waiting" ? "岗位或背景已更新，请重新读取。" : "暂时没有查找到新资料，请稍后重试。");
+          if (response.status === "waiting") setReload((value) => value + 1);
+          return;
         }
+        result = response.result;
       }
+      if (controller.signal.aborted) return;
+      let context = contexts[result.role_id];
+      if (!learningResultsMatchContext(result, context ?? null, result.topic)) {
+        context = await fetchLearningContext(result.role_id, controller.signal);
+        if (controller.signal.aborted) return;
+      }
+      if (!context || !learningResultsMatchContext(result, context, result.topic)) {
+        setReload((value) => value + 1);
+        showToast("岗位或背景已更新，请重新查找。");
+        return;
+      }
+      const otherTopics = context.recent_results.filter((item) => item.topic !== result.topic);
+      const updated = { ...context, recent_results: [result, ...otherTopics] };
+      setContexts((current) => ({ ...current, [result.role_id]: updated }));
+      if (page === undefined) showToast(`已更新 ${result.topic} 资料，共 ${result.items.length} 条`);
     } catch (cause) {
-      showToast(cause instanceof Error && !(cause instanceof LearningApiError) ? cause.message : learningErrorMessage(cause));
-    } finally { busy.current = false; setSearching(false); }
+      if (!controller.signal.aborted) showToast(learningErrorMessage(cause));
+    } finally {
+      searchController.current = null;
+      if (!controller.signal.aborted) setSearching(false);
+    }
   }
 
-  function markSaved(url: string) {
-    setSavedUrls((current) => new Set(current).add(url));
-    setPreview((current) => current && current.row.url === url ? { ...current, row: { ...current.row, saved: true } } : current);
+  function markSaved(url: string, bookmark: SavedResource | null) {
+    setBookmarks((current) => new Map(current).set(url, bookmark));
+  }
+
+  function bookmarkAction(row: Row) {
+    const bookmark = bookmarks.get(row.url) ?? row.bookmark;
+    const disabled = saving !== null || dismissing !== null;
+    if (bookmark) return publicationAction(bookmark, disabled) ?? <span className={BTN_SAVED}>已收藏</span>;
+    if (row.saved || bookmarks.has(row.url)) return <span className={BTN_SAVED}>已收藏</span>;
+    return <button type="button" className={BTN_SECONDARY_SM} disabled={disabled} onClick={() => void save(row)}>
+      {saving === row.url ? "正在收藏…" : "收藏"}
+    </button>;
   }
 
   async function save(row: Row) {
@@ -252,17 +270,18 @@ export default function DiscoverPanel({ requestedGap = "" }: { requestedGap?: st
     setSaving(row.url);
     const id = crypto.randomUUID();
     try {
-      await saveResource(id, {
+      const saved = await saveResource(id, {
         expected_revision: 0, title: row.title.slice(0, 160), url: row.url, category: "开源资料",
         note: row.description, tags: [row.topic], source_id: null, source_version_id: null,
         origin: "discover",
       });
-      markSaved(row.url);
+      markSaved(row.url, saved);
       refreshSaved();
       showToast("已加入我的收藏");
     } catch (cause) {
       if (cause instanceof ResourceApiError && cause.code === "SAVED_RESOURCE_DUPLICATE_URL") {
-        markSaved(row.url);
+        markSaved(row.url, null);
+        setReload((value) => value + 1);
         showToast("已在我的收藏中");
       } else {
         showToast(resourceErrorMessage(cause));
@@ -328,6 +347,7 @@ export default function DiscoverPanel({ requestedGap = "" }: { requestedGap?: st
             <select
               className={SELECT}
               value={roleId}
+              disabled={searching}
               aria-label="目标岗位"
               onChange={(event) => { setRoleId(event.target.value); setTopic(""); closePreview(); }}
             >
@@ -340,6 +360,7 @@ export default function DiscoverPanel({ requestedGap = "" }: { requestedGap?: st
             <select
               className={SELECT}
               value={topic}
+              disabled={searching}
               aria-label="准备方向"
               onChange={(event) => { setTopic(event.target.value); closePreview(); }}
             >
@@ -364,7 +385,7 @@ export default function DiscoverPanel({ requestedGap = "" }: { requestedGap?: st
           <button
             type="button"
             className={cn(BTN_SECONDARY_SM, "h-8")}
-            disabled={searching || loading || (roles !== null && topics.length === 0)}
+            disabled={searching || loading || !roles || topics.length === 0}
             onClick={() => void refresh()}
             title={roles !== null && topics.length === 0
               ? roles.length === 0
@@ -398,7 +419,7 @@ export default function DiscoverPanel({ requestedGap = "" }: { requestedGap?: st
         </div>
       ) : null}
 
-      {!loading && roles?.length ? (
+      {!loading && roles?.length && (!contextNote || topics.length > 0) ? (
         rows.length ? (
           <ul className="m-0 list-none p-0">
             {rows.map((row) => (
@@ -413,13 +434,7 @@ export default function DiscoverPanel({ requestedGap = "" }: { requestedGap?: st
                 </div>
                 <div className={ROW_ACTIONS}>
                   <button type="button" className={BTN_TEXT} onClick={() => void openPreview(row)}>预览</button>
-                  {row.saved
-                    ? <span className={BTN_SAVED}>已收藏</span>
-                    : (
-                      <button type="button" className={BTN_SECONDARY_SM} disabled={saving !== null || dismissing !== null} onClick={() => void save(row)}>
-                        {saving === row.url ? "正在收藏…" : "收藏"}
-                      </button>
-                    )}
+                  {bookmarkAction(row)}
                   <button
                     type="button"
                     className={BTN_TEXT}
@@ -451,7 +466,7 @@ export default function DiscoverPanel({ requestedGap = "" }: { requestedGap?: st
       {singleSelection ? <ReviewedSnapshot key={`${roleId}:${topic}`} roleId={roleId} topic={topic} /> : null}
 
       <SourcesPager
-        pagination={pagination}
+        pagination={pagination && pagination.total_pages > 1 ? pagination : undefined}
         busy={searching}
         onPage={(page) => void refresh(page)}
       />
@@ -472,13 +487,7 @@ export default function DiscoverPanel({ requestedGap = "" }: { requestedGap?: st
               打开原网页
               <ExternalLink className="size-3" aria-hidden="true" />
             </a>
-            {preview.row.saved
-              ? <span className={BTN_SAVED}>已收藏</span>
-              : (
-                <button type="button" className={BTN_PRIMARY_SM} disabled={saving !== null} onClick={() => void save(preview.row)}>
-                  {saving === preview.row.url ? "正在收藏…" : "收藏"}
-                </button>
-              )}
+            {bookmarkAction(preview.row)}
           </>
         ) : null}
       >

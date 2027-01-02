@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Plus } from "lucide-react";
@@ -8,7 +9,7 @@ import { learningResourcesHref } from "../../lib/learning-resources-path";
 import AddResourceDrawer from "./add-resource-drawer";
 import SourcesTabs from "./sources-tabs";
 import SourcesToast, { type SourcesToastState } from "./sources-toast";
-import { BTN_PRIMARY_SM } from "./sources-surface";
+import { BTN_PRIMARY_SM, BTN_SECONDARY_SM } from "./sources-surface";
 import { SourcesWorkspaceContext, type SourcesWorkspaceValue } from "./sources-context";
 
 export default function SourcesWorkspace({ active, roleId: initialRoleId, draftId, addRequested = false, children }: {
@@ -64,10 +65,13 @@ export default function SourcesWorkspace({ active, roleId: initialRoleId, draftI
               寻找适合目标岗位的公开学习资料，或管理自己保存的链接、笔记与文件。
             </p>
           </div>
-          <button type="button" className={BTN_PRIMARY_SM} onClick={() => setAddOpen(true)}>
-            <Plus className="size-3.5" aria-hidden="true" />
-            添加资料
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {draftId ? <Link href={`/research/new?draftId=${encodeURIComponent(draftId)}`} className={BTN_SECONDARY_SM}>返回准备草案</Link> : null}
+            <button type="button" className={BTN_PRIMARY_SM} onClick={() => setAddOpen(true)}>
+              <Plus className="size-3.5" aria-hidden="true" />
+              添加资料
+            </button>
+          </div>
         </header>
         <SourcesTabs
           active={active}

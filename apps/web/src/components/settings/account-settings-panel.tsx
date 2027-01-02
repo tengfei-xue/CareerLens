@@ -44,6 +44,16 @@ const DANGER_LINK = "cursor-pointer rounded-lg border-0 bg-transparent px-2.5 py
    所以扩展名也放行，真实类型由后端按文件头判断。 */
 const AVATAR_ACCEPT = ".jpg,.jpeg,.png,.webp,image/jpeg,image/jpg,image/png,image/webp";
 const CLOSE_ICON = "cursor-pointer rounded-lg border-0 bg-transparent p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed";
+const MODEL_USAGE_OPEN_KEY = "cr:settings:model-usage-open";
+const MODEL_AUTHORIZATIONS_OPEN_KEY = "cr:settings:model-authorizations-open";
+
+function readDisclosure(key: string): boolean {
+  try { return window.localStorage.getItem(key) === "1"; } catch { return false; }
+}
+
+function writeDisclosure(key: string, open: boolean): void {
+  try { window.localStorage.setItem(key, open ? "1" : "0"); } catch { /* storage can be unavailable */ }
+}
 
 function PasswordDialog({ onClose, onUpdated }: {
   onClose: () => void;
@@ -189,6 +199,11 @@ export default function AccountSettingsPanel() {
   const [checking, setChecking] = useState(false);
   const previewRequest = useRef<AbortController | null>(null);
   const usageSection = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    setUsageOpen(readDisclosure(MODEL_USAGE_OPEN_KEY));
+    setAuthorizationsOpen(readDisclosure(MODEL_AUTHORIZATIONS_OPEN_KEY));
+  }, []);
 
   const [preference, setPreference] = useState<Preferences | null>(null);
   const [preferenceLoading, setPreferenceLoading] = useState(true);
@@ -595,11 +610,11 @@ export default function AccountSettingsPanel() {
               {exporting ? "正在生成…" : exportFailed ? "重试导出" : "导出"}
             </button>
           </div>
-          <details open={authorizationsOpen} onToggle={(e) => setAuthorizationsOpen(e.currentTarget.open)} className={cn("mt-4 border-t pt-4", HAIRLINE)}>
+          <details open={authorizationsOpen} onToggle={(e) => { const open = e.currentTarget.open; setAuthorizationsOpen(open); writeDisclosure(MODEL_AUTHORIZATIONS_OPEN_KEY, open); }} className={cn("mt-4 border-t pt-4", HAIRLINE)}>
             <summary className="cursor-pointer text-[13.5px] font-medium text-slate-900">模型授权记录</summary>
             {authorizationsOpen ? <PrivacyAuthorizationList /> : null}
           </details>
-          <details ref={usageSection} open={usageOpen} onToggle={(e) => setUsageOpen(e.currentTarget.open)} className={cn("mt-4 border-t pt-4", HAIRLINE)}>
+          <details ref={usageSection} open={usageOpen} onToggle={(e) => { const open = e.currentTarget.open; setUsageOpen(open); writeDisclosure(MODEL_USAGE_OPEN_KEY, open); }} className={cn("mt-4 border-t pt-4", HAIRLINE)}>
             <summary className="cursor-pointer text-[13.5px] font-medium text-slate-900">模型用量与核对凭据</summary>
             {usageOpen ? <ModelUsagePanel /> : null}
           </details>
@@ -612,12 +627,12 @@ export default function AccountSettingsPanel() {
       </section>
 
       <section className={cn(CARD, "px-6 py-4 sm:px-7")}>
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <div className="text-[13.5px] font-medium text-slate-900">危险操作</div>
             <div className={cn(HINT, "mt-0.5")}>清空会删除报告、准备记录与每日安排。注销会永久删除账户和个人数据。</div>
           </div>
-          <div className="flex shrink-0 items-center gap-1 text-[13px]">
+          <div className="flex shrink-0 items-center gap-1 text-[13px] sm:pt-0.5">
             <button type="button" onClick={() => void clearHistory()} disabled={checking || clearing || deleting} className={DANGER_LINK}>
               {clearing ? "正在清空…" : "清空历史记录与报告"}
             </button>

@@ -9,6 +9,7 @@ import ReportView, { downloadReportMarkdown, evidenceForClaim, exportReportMarkd
 import type { ResearchReport } from "../../../../lib/research-api";
 import { fetchResearchReport, fetchResearchStatus } from "../../../../lib/research-api";
 import type { ResearchStatus } from "../../../../lib/research-api";
+import { pendingReportMessage } from "../../../../lib/report-pending";
 import { goalSubject } from "../../../../lib/goal-label";
 import { normalizeTaskId } from "../../../../lib/task-session";
 import Icon from "../../../../components/ui/icon";
@@ -31,20 +32,6 @@ function failureMessage(error: unknown): string {
     if (status >= 500) return "任务服务暂时不可用。";
   }
   return "网络连接暂时不可用。";
-}
-
-function pendingMessage(status: ResearchStatus | null): { title: string; detail: string; actionHref: string; actionLabel: string } {
-  if (!status) return { title: "报告还没有生成", detail: "报告在准备完成或部分完成后生成，可到进度页查看当前状态。", actionHref: "", actionLabel: "查看进度" };
-  if (status.status === "waiting_user") {
-    return { title: "这项准备还在等你处理", detail: "补充经历或确认方案后才会继续准备，报告会在完成时生成。", actionHref: "/plan", actionLabel: "去处理方案" };
-  }
-  if (["failed", "cancelled", "reconciling", "retry_wait"].includes(status.status)) {
-    return { title: "这次准备没有生成报告", detail: "可查看中断原因，决定是否重新执行。", actionHref: "/recovery", actionLabel: "查看中断原因" };
-  }
-  if (status.status === "paused") {
-    return { title: "任务已暂停", detail: "恢复执行后，报告会在完成时生成。", actionHref: "/recovery", actionLabel: "去恢复任务" };
-  }
-  return { title: "报告还没有生成", detail: "准备还在进行中，完成后报告会出现在这里。", actionHref: "", actionLabel: "查看进度" };
 }
 
 const PrintableReport = memo(function PrintableReport({ report }: { report: ResearchReport }) {
@@ -126,7 +113,7 @@ function TaskReport({ taskId }: { taskId: string }) {
     <div className={FLOW}>
       {busy ? <LoadingRegion label="正在读取报告…" /> : null}
       {error && taskStatus ? (() => {
-        const pending = pendingMessage(taskStatus);
+        const pending = pendingReportMessage(taskStatus);
         return (
           <section className="mx-auto w-full max-w-[52ch] rounded-card bg-paper px-6 py-10 text-center" aria-label="报告尚未生成">
             <h1 className="m-0 text-ink text-28 font-(--weight-title) leading-[1.15] tracking-[-0.025em]">{pending.title}</h1>
@@ -189,7 +176,10 @@ function TaskReport({ taskId }: { taskId: string }) {
         onClose={() => setExportFormat(null)}
         onConfirm={confirmExport}
       >
-        <p>这份报告可能包含个人经历、面试回答和资料摘录。确认后将按当前报告内容生成副本。</p>
+        <p>{exportFormat === "print"
+          ? "将打开浏览器打印窗口，打印完整报告内容。"
+          : "将下载完整报告的 Markdown 文件 research-report.md。"}</p>
+        <p>报告可能包含个人经历、面试回答和资料摘录，请确认当前页面内容后继续。</p>
       </ConfirmDialog>
 
       <SideDrawer
@@ -210,13 +200,20 @@ function TaskReport({ taskId }: { taskId: string }) {
                   <span className="text-12 text-ink-muted" key={entry.label}>{entry.value}</span>
                 ))}
               </div>
-              {sameAsClaim ? null : <p className="mt-2 mb-0 text-12 leading-[1.65] whitespace-pre-wrap text-ink-secondary [overflow-wrap:anywhere]">{citation.quote}</p>}
+              {sameAsClaim ? null : (
+                <blockquote className="mt-3 mb-0 border-l-2 border-[#0066ff]/40 bg-[#f6f8fb] px-4 py-3 text-[13.5px] leading-[1.8] whitespace-pre-wrap text-ink [overflow-wrap:anywhere]">
+                  {citation.quote}
+                </blockquote>
+              )}
               <CitationSourcePreview taskId={validId} chunkId={citation.chunk_id} />
-              <dl className="mt-3 grid-cols-1! gap-0 *:grid *:grid-cols-[48px_minmax(0,1fr)] *:items-baseline *:gap-3 *:py-2 *:min-w-0 [&_dt]:text-12 [&_dt]:text-ink-muted [&_dt]:whitespace-nowrap [&_dd]:m-0 [&_dd]:font-mono [&_dd]:text-12 [&_dd]:text-ink-secondary [&_dd]:[overflow-wrap:anywhere]">
-                {locator.filter((entry) => entry.label !== "源码链接" && entry.label !== "来源" && entry.label !== "版本").map((entry) => (
-                  <div key={entry.label}><dt>{entry.label}</dt><dd>{entry.value}</dd></div>
-                ))}
-              </dl>
+              <details className="mt-3 border-t border-line-quiet pt-2">
+                <summary className="cursor-pointer text-12 font-medium text-ink-secondary">查看来源元数据</summary>
+                <dl className="mt-2 grid-cols-1! gap-0 *:grid *:grid-cols-[48px_minmax(0,1fr)] *:items-baseline *:gap-3 *:py-2 *:min-w-0 [&_dt]:text-12 [&_dt]:text-ink-muted [&_dt]:whitespace-nowrap [&_dd]:m-0 [&_dd]:font-mono [&_dd]:text-12 [&_dd]:text-ink-secondary [&_dd]:[overflow-wrap:anywhere]">
+                  {locator.filter((entry) => entry.label !== "源码链接" && entry.label !== "来源" && entry.label !== "版本").map((entry) => (
+                    <div key={entry.label}><dt>{entry.label}</dt><dd>{entry.value}</dd></div>
+                  ))}
+                </dl>
+              </details>
               {(() => {
                 const link = locator.find((entry) => entry.label === "源码链接");
                 return link?.href ? (

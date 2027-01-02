@@ -165,7 +165,7 @@ function FocusDetail({
             className={cn("mt-4 cursor-pointer rounded-[6px] border-0 bg-transparent px-1.5 py-1 text-[12px] text-[#64748b] transition-colors hover:bg-[#f8fafc] hover:text-[#0066ff]", FOCUS_RING)}
             onClick={onOpenSources}
           >
-            来源：查看 {item.citationIds.length} 条参考资料
+            查看 {item.citationIds.length} 条引用
           </button>
         ) : null}
       </div>

@@ -91,6 +91,11 @@ export default function ReportDetailShell({
 
   useEffect(() => reloadImported(), [reloadImported]);
 
+  useEffect(() => {
+    const value = window.location.hash.slice(1) as Tab;
+    if (["overview", "focus", "sources"].includes(value)) setTab(value);
+  }, []);
+
   const joinedCount = useMemo(
     () => importedIds === null ? null : rows.filter((row) => importedIds.has(row.key)).length,
     [importedIds, rows],
@@ -237,8 +242,23 @@ export default function ReportDetailShell({
   const tabs: { id: Tab; label: string; count: number | null }[] = [
     { id: "overview", label: "概览", count: null },
     { id: "focus", label: "面试重点", count: focusCount },
-    { id: "sources", label: "相关资料", count: sourceCount },
+    { id: "sources", label: "相关资料引用", count: sourceCount },
   ];
+  const selectTab = useCallback((next: Tab) => {
+    setTab(next);
+    window.history.replaceState(null, "", window.location.pathname + window.location.search + "#" + next);
+  }, []);
+  const moveTab = useCallback((event: React.KeyboardEvent<HTMLButtonElement>, current: Tab) => {
+    const index = tabs.findIndex((item) => item.id === current);
+    const nextIndex = event.key === "ArrowRight" ? (index + 1) % tabs.length
+      : event.key === "ArrowLeft" ? (index - 1 + tabs.length) % tabs.length
+        : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : -1;
+    if (nextIndex < 0) return;
+    event.preventDefault();
+    const next = tabs[nextIndex].id;
+    selectTab(next);
+    requestAnimationFrame(() => document.getElementById("report-tab-" + next)?.focus());
+  }, [selectTab, tabs]);
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <header className="flex min-w-0 flex-col gap-4">
@@ -289,6 +309,7 @@ export default function ReportDetailShell({
                 role="tab"
                 id={`report-tab-${item.id}`}
                 aria-selected={active}
+                tabIndex={active ? 0 : -1}
                 aria-controls={`report-panel-${item.id}`}
                 className={cn(
                   "relative cursor-pointer border-0 bg-transparent py-2.5 px-0.5 text-[13.5px] whitespace-nowrap transition-colors",
@@ -297,7 +318,8 @@ export default function ReportDetailShell({
                     : "font-medium text-[#64748b] hover:text-[#0f172a]",
                   FOCUS_RING,
                 )}
-                onClick={() => setTab(item.id)}
+                onClick={() => selectTab(item.id)}
+                onKeyDown={(event) => moveTab(event, item.id)}
               >
                 {item.label}
                 {item.count === null ? null : (
@@ -325,11 +347,11 @@ export default function ReportDetailShell({
             onAdd={(kind, line) => void addOne(kind, line)}
             onRemove={(scheduleItemId) => void removeOne(scheduleItemId)}
             actionError={actionError}
-            onOpenFocus={() => setTab("focus")}
+            onOpenFocus={() => selectTab("focus")}
           />
         ) : null}
         {tab === "focus" ? (
-          <ReportFocusView report={report} onOpenSources={() => setTab("sources")} />
+          <ReportFocusView report={report} onOpenSources={() => selectTab("sources")} />
         ) : null}
         {tab === "sources" ? <ReportSourcesView report={report} /> : null}
       </div>
